@@ -1,0 +1,38 @@
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { overflow: hidden; background: transparent; }
+body { font-family: -apple-system, "SF Pro Display", "Inter", "Helvetica Neue", Arial, "PingFang SC", "Hiragino Sans", "Apple SD Gothic Neo",
+  "Noto Sans CJK SC", system-ui, sans-serif; color: #eceef5; }
+.mono { font-family: "SF Mono", "JetBrains Mono", Menlo, "PingFang SC", "Noto Sans Mono CJK SC", monospace; }
+.abs { position: absolute; }
+.card { position: absolute; inset: 0; overflow: hidden; background: #0b0d12; }
+.word { font-weight: 700; letter-spacing: -.03em; }
+.accent { color: #4fe3c1; }
+
+.win { border-radius: 14px; overflow: hidden; background: rgba(14,16,23,.93); border: 1px solid rgba(255,255,255,.1);
+  box-shadow: 0 40px 120px rgba(0,0,0,.6), 0 0 90px rgba(79,227,193,.08); }
+.bar { display: flex; align-items: center; gap: 8px; padding: 12px 16px; border-bottom: 1px solid rgba(255,255,255,.07); color: #8b93a7; }
+.bar i { width: 12px; height: 12px; border-radius: 50%; }
+.bar .t { margin-left: 14px; }
+.body { padding: 14px 18px; line-height: 1.75; white-space: pre; color: #dfe3ee; }
+.prompt { color: #4fe3c1; }
+.head { color: #eceef5; font-weight: 700; }
+.dim { color: #6f778c; }
+.path { color: #8fd8ff; }
+.score { color: #ffd23f; }
+.sel { background: rgba(79,227,193,.1); box-shadow: inset 2px 0 0 #4fe3c1; display: inline-block; width: 100%; }
+
+.light .card { background: #f7f8fb; color: #16181f; }
+.light .tag { color: #3a3e4a; }
+.light .accent { color: #0a8f78; }
+.light .sub { color: #7a8091; }
+.light .grid { stroke: rgba(40,50,90,.07); }
+.light .win { background: rgba(255,255,255,.96); border-color: rgba(20,24,40,.11);
+  box-shadow: 0 30px 80px rgba(30,30,70,.15), 0 0 80px rgba(79,227,193,.05); }
+.light .bar { background: #f0f1f6; color: #6b6f7c; border-bottom-color: rgba(20,24,40,.08); }
+.light .body { color: #1d2029; }
+.light .prompt { color: #0a8f78; }
+.light .head { color: #16181f; }
+.light .dim { color: #8a8d98; }
+.light .path { color: #0b6aa2; }
+.light .score { color: #a87b00; }
+.light .sel { background: rgba(10,143,120,.1); box-shadow: inset 2px 0 0 #0a8f78; }

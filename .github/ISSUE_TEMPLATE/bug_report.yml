@@ -1,0 +1,55 @@
+name: Bug report
+description: Something works wrong — a crash, a wrong or missing result, a docset that fails to import.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time. Security vulnerabilities go to
+        [private reporting](https://github.com/mikekosulin/dq/security/advisories/new), not here.
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The output of `dq --version`, or the commit you built from.
+      placeholder: dq 0.1.0 (abc1234)
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where
+      options:
+        - Import (a docset)
+        - Search results
+        - A command (list, …)
+        - Install / build
+        - Other
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: OS
+      options: [Linux, macOS, Windows, Other]
+    validations:
+      required: true
+  - type: input
+    id: docset
+    attributes:
+      label: Docset (if it matters)
+      placeholder: rust, react~18, python~3.13 …
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps
+      description: The exact commands you ran.
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected, and what happened instead
+    validations:
+      required: true

@@ -1,0 +1,18 @@
+window.STRINGS = {
+  en: { tag: "Like jq, but for docs.", accent: "Offline, for you and your AI.",
+        sub: "offline · symbols + full text · one Rust binary" },
+  es: { tag: "Como jq, pero para documentación.", accent: "Sin conexión, para ti y tu IA.",
+        sub: "sin conexión · símbolos + texto completo · un binario en Rust" },
+  fr: { tag: "Comme jq, mais pour la doc.", accent: "Hors ligne, pour vous et votre IA.",
+        sub: "hors ligne · symboles + texte intégral · un binaire Rust" },
+  pt: { tag: "Como o jq, mas para documentação.", accent: "Offline, para você e sua IA.",
+        sub: "offline · símbolos + texto completo · um binário em Rust" },
+  ru: { tag: "Как jq, только для документации.", accent: "Офлайн — для вас и вашего ИИ.",
+        sub: "офлайн · символы + полный текст · один бинарник на Rust" },
+  zh: { tag: "文档界的 jq。", accent: "离线可用，为你和你的 AI。",
+        sub: "离线 · 符号 + 全文 · 单个 Rust 二进制文件" },
+  ja: { tag: "ドキュメントのための jq。", accent: "オフラインで、あなたと AI に。",
+        sub: "オフライン · シンボル + 全文 · Rust の単一バイナリ" },
+  ko: { tag: "문서를 위한 jq.", accent: "오프라인으로, 당신과 AI를 위해.",
+        sub: "오프라인 · 심볼 + 전문 · Rust 단일 바이너리" },
+};

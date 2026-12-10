@@ -1,0 +1,4 @@
+{
+  "index": "<h1>Getting started</h1><p>Install the <code>demo</code> crate.</p>",
+  "vec": "<h1>Vec</h1><p>A contiguous growable array type.</p><h2 id=\"method.push\">push</h2><p>Appends an element to the back of a collection.</p><pre>v.push(1);</pre><h2 id=\"method.pop\">pop</h2><p>Removes the last element and returns it.</p><h3>Panics</h3><p>Never panics.</p>"
+}

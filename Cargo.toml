@@ -1,0 +1,28 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+rust-version = "1.100"
+repository = "https://github.com/mikekosulin/dq"
+
+[workspace.dependencies]
+dq-core = { path = "crates/dq-core" }
+dq-ingest-devdocs = { path = "crates/dq-ingest-devdocs" }
+dq-search = { path = "crates/dq-search" }
+dq-search-tantivy = { path = "crates/dq-search-tantivy" }
+
+anyhow = "1"
+async-trait = "0.1"
+blake3 = "1"
+clap = { version = "4", features = ["derive", "env"] }
+htmd = "0.1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tantivy = "0.24"
+tempfile = "3"
+thiserror = "2"
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }

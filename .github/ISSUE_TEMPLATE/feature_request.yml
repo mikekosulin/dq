@@ -1,0 +1,22 @@
+name: Idea or feature request
+description: Something dq should find, show or do — or how you would use it.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What you are trying to do and what gets in the way today. Which tools you use (editor, agent, local model) if it matters.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What would help
+      description: How you would like it to work. Which interface (CLI, TUI, web, MCP) if it matters.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives you considered

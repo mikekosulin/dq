@@ -1,0 +1,32 @@
+[package]
+name = "dq-cli"
+description = "dq — like jq, but for docs: offline docs search for humans and AI agents"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+readme = "../../README.md"
+keywords = ["documentation", "search", "offline", "mcp", "devdocs"]
+categories = ["command-line-utilities", "development-tools"]
+
+[[bin]]
+name = "dq"
+path = "src/bin/dq.rs"
+
+[[bin]]
+name = "ddq"
+path = "src/bin/ddq.rs"
+
+[dependencies]
+dq-core.workspace = true
+dq-ingest-devdocs.workspace = true
+dq-search.workspace = true
+dq-search-tantivy.workspace = true
+anyhow.workspace = true
+clap.workspace = true
+tokio.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

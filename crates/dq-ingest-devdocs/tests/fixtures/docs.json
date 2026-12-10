@@ -1,0 +1,23 @@
+[
+  {
+    "name": "Demo",
+    "slug": "demo",
+    "type": "simple",
+    "version": "",
+    "release": "1.2.3",
+    "mtime": 1700000000,
+    "db_size": 1234,
+    "links": { "home": "https://example.com/" },
+    "attribution": "&copy; Demo authors<br>Licensed under the MIT License."
+  },
+  {
+    "name": "React",
+    "slug": "react~18",
+    "type": "simple",
+    "version": "18",
+    "release": "18.3.1",
+    "mtime": 1700000001,
+    "db_size": 99,
+    "attribution": "&copy; Meta"
+  }
+]

@@ -1,0 +1,4 @@
+# LF everywhere, Windows checkouts included: fixtures and hashes compare bytes.
+* text=auto eol=lf
+*.png binary
+*.webp binary
