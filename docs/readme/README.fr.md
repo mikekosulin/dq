@@ -21,7 +21,13 @@ Un seul binaire Rust. Licence MIT. Pas de compte, pas de télémétrie.
 
 ## Démarrage rapide
 
-Téléchargez un binaire pour macOS, Linux ou Windows depuis [Releases](https://github.com/mikekosulin/dq/releases), ou compilez dq depuis les sources avec la dernière version stable de [Rust](https://rustup.rs) :
+Avec [Homebrew](https://brew.sh) sur macOS ou Linux :
+
+```bash
+brew install mikekosulin/tap/dq
+```
+
+Ou téléchargez un binaire pour macOS, Linux ou Windows depuis [Releases](https://github.com/mikekosulin/dq/releases), ou compilez dq depuis les sources avec la dernière version stable de [Rust](https://rustup.rs) :
 
 ```bash
 cargo install --locked --git https://github.com/mikekosulin/dq dq-cli

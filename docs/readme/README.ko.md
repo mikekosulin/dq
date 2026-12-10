@@ -21,7 +21,13 @@ Rust 바이너리 하나. MIT 라이선스. 계정도, 텔레메트리도 없습
 
 ## 빠른 시작
 
-[Releases](https://github.com/mikekosulin/dq/releases)에서 macOS, Linux, Windows용 바이너리를 내려받거나, 최신 안정 버전 [Rust](https://rustup.rs)로 소스에서 빌드하세요.
+macOS나 Linux에서는 [Homebrew](https://brew.sh)로:
+
+```bash
+brew install mikekosulin/tap/dq
+```
+
+또는 [Releases](https://github.com/mikekosulin/dq/releases)에서 macOS, Linux, Windows용 바이너리를 내려받거나, 최신 안정 버전 [Rust](https://rustup.rs)로 소스에서 빌드하세요.
 
 ```bash
 cargo install --locked --git https://github.com/mikekosulin/dq dq-cli

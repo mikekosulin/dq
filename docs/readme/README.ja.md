@@ -21,7 +21,13 @@ Rust 製のシングルバイナリ。MIT ライセンス。アカウント不�
 
 ## クイックスタート
 
-[Releases](https://github.com/mikekosulin/dq/releases) から macOS、Linux、Windows 用のバイナリをダウンロードするか、最新の安定版 [Rust](https://rustup.rs) でソースからビルドしてください。
+macOS または Linux では [Homebrew](https://brew.sh) で：
+
+```bash
+brew install mikekosulin/tap/dq
+```
+
+または [Releases](https://github.com/mikekosulin/dq/releases) から macOS、Linux、Windows 用のバイナリをダウンロードするか、最新の安定版 [Rust](https://rustup.rs) でソースからビルドしてください。
 
 ```bash
 cargo install --locked --git https://github.com/mikekosulin/dq dq-cli

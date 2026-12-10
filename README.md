@@ -21,7 +21,13 @@ One Rust binary. MIT license. No account, no telemetry.
 
 ## Quick start
 
-Download a binary for macOS, Linux or Windows from [Releases](https://github.com/mikekosulin/dq/releases), or build dq from source with the latest stable [Rust](https://rustup.rs):
+With [Homebrew](https://brew.sh) on macOS or Linux:
+
+```bash
+brew install mikekosulin/tap/dq
+```
+
+Or download a binary for macOS, Linux or Windows from [Releases](https://github.com/mikekosulin/dq/releases), or build dq from source with the latest stable [Rust](https://rustup.rs):
 
 ```bash
 cargo install --locked --git https://github.com/mikekosulin/dq dq-cli

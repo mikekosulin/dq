@@ -55,7 +55,9 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ matrix.target }}
-          path: dq-*.*
+          path: |
+            dq-*.tar.gz
+            dq-*.zip
           if-no-files-found: error
 
   publish:
@@ -73,7 +75,7 @@ jobs:
           path: dist
           merge-multiple: true
       - name: Checksums
-        run: cd dist && sha256sum dq-* > SHA256SUMS
+        run: cd dist && sha256sum dq-*.tar.gz dq-*.zip > SHA256SUMS
       - name: Notes from CHANGELOG.md
         run: |
           version=${GITHUB_REF_NAME#v}

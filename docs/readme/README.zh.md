@@ -21,7 +21,13 @@
 
 ## 快速上手
 
-从 [Releases](https://github.com/mikekosulin/dq/releases) 下载适用于 macOS、Linux 或 Windows 的二进制文件，或者用最新的稳定版 [Rust](https://rustup.rs) 从源码构建：
+在 macOS 或 Linux 上用 [Homebrew](https://brew.sh) 安装：
+
+```bash
+brew install mikekosulin/tap/dq
+```
+
+也可以从 [Releases](https://github.com/mikekosulin/dq/releases) 下载适用于 macOS、Linux 或 Windows 的二进制文件，或者用最新的稳定版 [Rust](https://rustup.rs) 从源码构建：
 
 ```bash
 cargo install --locked --git https://github.com/mikekosulin/dq dq-cli

@@ -21,7 +21,13 @@
 
 ## Быстрый старт
 
-Скачайте бинарник для macOS, Linux или Windows со страницы [Releases](https://github.com/mikekosulin/dq/releases) или соберите dq из исходников. Для этого нужен последний стабильный [Rust](https://rustup.rs):
+Через [Homebrew](https://brew.sh) на macOS или Linux:
+
+```bash
+brew install mikekosulin/tap/dq
+```
+
+Или скачайте бинарник для macOS, Linux или Windows со страницы [Releases](https://github.com/mikekosulin/dq/releases) или соберите dq из исходников. Для этого нужен последний стабильный [Rust](https://rustup.rs):
 
 ```bash
 cargo install --locked --git https://github.com/mikekosulin/dq dq-cli
