@@ -1,0 +1,13 @@
+[package]
+name = "dq-testkit"
+description = "Test helpers for dq: fixtures and a local DevDocs-like HTTP server"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+anyhow.workspace = true
+dq-embed.workspace = true

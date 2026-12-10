@@ -1,0 +1,8 @@
+[
+  { "name": "Demo", "slug": "demo", "type": "simple", "version": "", "release": "1.2.3", "mtime": 1700000000, "db_size": 1234,
+    "links": { "home": "https://example.com/" }, "attribution": "&copy; Demo authors<br>Licensed under the MIT License." },
+  { "name": "Python", "slug": "python~3.13", "type": "sphinx", "version": "3.13", "release": "3.13.8", "mtime": 1700000003, "db_size": 300, "alias": "py", "attribution": "&copy; PSF" },
+  { "name": "Python", "slug": "python~3.12", "type": "sphinx", "version": "3.12", "release": "3.12.9", "mtime": 1700000002, "db_size": 290, "alias": "py", "attribution": "&copy; PSF" },
+  { "name": "React", "slug": "react", "type": "simple", "release": "19.3", "mtime": 1700000004, "db_size": 99, "attribution": "&copy; Meta" },
+  { "name": "React", "slug": "react~18", "type": "simple", "version": "18", "release": "18.3.1", "mtime": 1700000001, "db_size": 99, "attribution": "&copy; Meta" }
+]

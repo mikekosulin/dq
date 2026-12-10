@@ -1,0 +1,13 @@
+{
+  "entries": [
+    { "name": "Vec", "path": "vec", "type": "Structs" },
+    { "name": "Vec::push", "path": "vec#method.push", "type": "Methods" },
+    { "name": "Vec::pop", "path": "vec#method.pop", "type": "Methods" },
+    { "name": "Getting started", "path": "index", "type": "Guides" }
+  ],
+  "types": [
+    { "name": "Guides", "count": 1, "slug": "guides" },
+    { "name": "Methods", "count": 2, "slug": "methods" },
+    { "name": "Structs", "count": 1, "slug": "structs" }
+  ]
+}

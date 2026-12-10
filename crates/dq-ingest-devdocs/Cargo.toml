@@ -1,0 +1,15 @@
+[package]
+name = "dq-ingest-devdocs"
+description = "Import docsets from DevDocs (docs.json / index.json / db.json)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+
+[dependencies]
+dq-core.workspace = true
+htmd.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true

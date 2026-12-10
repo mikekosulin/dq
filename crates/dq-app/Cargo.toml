@@ -1,0 +1,25 @@
+[package]
+name = "dq-app"
+description = "Part of dq (offline docs search): application layer shared by the CLI and the MCP server"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+
+[dependencies]
+dq-core.workspace = true
+dq-embed.workspace = true
+dq-ingest-devdocs.workspace = true
+dq-search.workspace = true
+dq-search-tantivy.workspace = true
+anyhow.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+ureq.workspace = true
+tokio.workspace = true
+
+[dev-dependencies]
+dq-testkit.workspace = true
+tempfile.workspace = true
+tokio.workspace = true

@@ -1,0 +1,219 @@
+use crate::progress::Status;
+use anyhow::{Context, Result};
+use clap::{CommandFactory, Parser, Subcommand};
+use dq_app::{App, Remote};
+use dq_core::DocsetId;
+use std::io::IsTerminal;
+use std::path::PathBuf;
+
+#[derive(Parser)]
+#[command(name = "dq", version, about = "Offline docs search for you and your AI")]
+struct Cli {
+    #[arg(long, global = true, env = "DQ_DATA", help = "Data directory [default: ~/.local/share/dq]")]
+    data: Option<PathBuf>,
+    #[command(subcommand)]
+    cmd: Option<Cmd>,
+}
+
+#[derive(Subcommand)]
+enum Cmd {
+    #[command(about = "Download and install docsets from DevDocs")]
+    Install {
+        #[arg(required = true, help = "Docset names, slugs or aliases, e.g. rust python~3.13 js")]
+        names: Vec<String>,
+    },
+    #[command(about = "Search the DevDocs catalog of docsets")]
+    Catalog {
+        query: Option<String>,
+        #[arg(long, help = "Download the catalog again")]
+        refresh: bool,
+    },
+    #[command(about = "Update installed docsets from DevDocs")]
+    Update,
+    #[command(about = "Turn semantic search on or off (off by default)")]
+    Semantic {
+        #[arg(value_enum)]
+        state: Option<Switch>,
+        #[arg(long, help = "Model for semantic search [default: minishlab/potion-retrieval-32M]")]
+        model: Option<String>,
+    },
+    #[command(about = "Import a DevDocs docset from a directory with index.json and db.json")]
+    Import { slug: String, dir: PathBuf },
+    #[command(about = "Show the installed docsets")]
+    List,
+    #[command(about = "Run the MCP server on stdin/stdout for AI agents")]
+    Mcp,
+    #[command(about = "Open the terminal interface (default in a terminal)")]
+    Tui,
+    #[command(about = "Pick docsets and options in the terminal interface")]
+    Setup,
+    #[command(about = "Search symbols and docs text")]
+    Search {
+        query: String,
+        #[arg(short, long = "docset", help = "Search only in this docset (repeat for more)")]
+        docsets: Vec<String>,
+        #[arg(short, long, default_value_t = 10, help = "Maximum number of results per group")]
+        limit: usize,
+    },
+}
+
+fn default_data() -> Result<PathBuf> {
+    let home = std::env::var_os("HOME").context("HOME not set; pass --data")?;
+    Ok(PathBuf::from(home).join(".local/share/dq"))
+}
+
+#[derive(Clone, Copy, clap::ValueEnum)]
+enum Switch {
+    On,
+    Off,
+}
+
+fn remote() -> Remote {
+    let catalog = std::env::var("DQ_DEVDOCS_URL").unwrap_or_else(|_| Remote::devdocs().catalog_url);
+    let docs = std::env::var("DQ_DEVDOCS_DOCS_URL").unwrap_or_else(|_| Remote::devdocs().docs_url);
+    let remote = Remote::new(&catalog, &docs);
+    match std::env::var("DQ_MODELS_URL") {
+        Ok(url) => remote.with_models(&url),
+        Err(_) => remote,
+    }
+}
+
+fn model_spec(name: Option<&str>) -> Result<dq_embed::ModelSpec> {
+    let known = dq_embed::known_models();
+    let Some(name) = name else { return Ok(dq_embed::default_model()) };
+    if let Some(spec) = known.iter().find(|m| m.repo == name) {
+        return Ok(spec.clone());
+    }
+    if let Some((repo, rev)) = name.split_once('@') {
+        return Ok(dq_embed::ModelSpec::new(repo, rev));
+    }
+    let names: Vec<_> = known.iter().map(|m| m.repo.as_str()).collect();
+    anyhow::bail!("unknown model `{name}`. Use one of: {}, or <repo>@<revision>", names.join(", "))
+}
+
+fn size(bytes: u64) -> String {
+    format!("{:.1} MB", bytes as f64 / 1_000_000.0)
+}
+
+pub async fn run() -> Result<()> {
+    let cli = Cli::parse();
+    let data = match cli.data {
+        Some(d) => d,
+        None => default_data()?,
+    };
+    let cmd = match cli.cmd {
+        Some(cmd) => cmd,
+        None if std::io::stdout().is_terminal() => Cmd::Tui,
+        None => {
+            Cli::command().print_help()?;
+            return Ok(());
+        }
+    };
+    let app = App::open(&data)?;
+    match cmd {
+        Cmd::Tui => dq_tui::run(app, remote(), false).await?,
+        Cmd::Setup => dq_tui::run(app, remote(), true).await?,
+        Cmd::Import { slug, dir } => {
+            let s = app.import_devdocs_dir(&slug, &dir).await?;
+            println!("imported {slug}: {} entries, {} pages, {} chunks", s.entries, s.pages, s.chunks);
+        }
+        Cmd::Install { names } => {
+            let remote = remote();
+            let status = Status::new();
+            let app = app.with_progress(status.sink());
+            let total = names.len();
+            for (n, name) in names.iter().enumerate() {
+                status.count(n + 1, total);
+                let r = app.install(&remote, name).await;
+                let r = r.inspect_err(|_| status.finish())?;
+                status.println(format!(
+                    "Installed {} ({}): {} symbols, {} pages",
+                    r.docset.title(),
+                    r.docset.id,
+                    r.stats.entries,
+                    r.stats.pages
+                ));
+            }
+            status.finish();
+        }
+        Cmd::Semantic { state, model } => match state {
+            None => match app.semantic_model()? {
+                Some(m) => println!("Semantic search is on ({m})"),
+                None => println!("Semantic search is off. Turn it on with: dq semantic on"),
+            },
+            Some(Switch::Off) => {
+                app.disable_semantic()?;
+                println!("Semantic search is off. The model and the vectors are deleted.");
+            }
+            Some(Switch::On) => {
+                let spec = model_spec(model.as_deref())?;
+                eprintln!("Turning on semantic search with {}", spec.repo);
+                let status = Status::new();
+                let app = app.with_progress(status.sink());
+                let r = app.enable_semantic(&remote(), &spec).await;
+                status.finish();
+                let r = r?;
+                println!(
+                    "Semantic search is on ({}): {} sections in {} docsets",
+                    spec.repo, r.chunks, r.docsets
+                );
+            }
+        },
+        Cmd::Update => {
+            let status = Status::new();
+            let app = app.with_progress(status.sink());
+            let r = app.update(&remote()).await;
+            status.finish();
+            let r = r?;
+            for d in &r.updated {
+                println!("Updated {d}");
+            }
+            for d in &r.current {
+                println!("{d} is up to date");
+            }
+            for d in &r.skipped {
+                println!("{d} is not in the DevDocs catalog (imported from a directory)");
+            }
+        }
+        Cmd::Catalog { query, refresh } => {
+            let catalog = app.catalog(&remote(), refresh).await?;
+            let installed = app.installed()?;
+            for item in catalog.search(query.as_deref().unwrap_or(""), usize::MAX) {
+                let mark = if installed.iter().any(|d| d.as_str() == item.slug) { '*' } else { ' ' };
+                println!(
+                    "{mark} {:<24} {:<36} {:>9}",
+                    item.slug,
+                    item.to_docset().title(),
+                    size(item.db_size)
+                );
+            }
+        }
+        Cmd::Mcp => dq_mcp::serve_stdio(app, remote()).await?,
+        Cmd::List => {
+            for d in app.docsets()? {
+                println!("{:<24} {}", d.id, d.title());
+            }
+        }
+        Cmd::Search { query, docsets, limit } => {
+            let old: Vec<String> = app.outdated()?.iter().map(|d| d.to_string()).collect();
+            if !old.is_empty() {
+                eprintln!("dq: {} use an old data format. Run: dq update", old.join(", "));
+            }
+            let docsets: Vec<_> = docsets.into_iter().map(DocsetId::new).collect();
+            let res = app.search(&query, &docsets, limit).await?;
+            if !res.symbols.is_empty() {
+                println!("Symbols:");
+                for e in &res.symbols {
+                    println!("  {:<40} {}/{}  [{}]", e.name, e.docset, e.path, e.kind);
+                }
+            }
+            if !res.chunks.is_empty() {
+                println!("Docs:");
+                for h in &res.chunks {
+                    println!("  {:>6.2}  {}/{}  {}", h.score, h.docset, h.path, h.headings.join(" › "));
+                }
+            }
+        }
+    }
+    Ok(())
+}

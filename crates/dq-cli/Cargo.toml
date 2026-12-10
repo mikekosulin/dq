@@ -1,0 +1,36 @@
+[package]
+name = "dq-cli"
+description = "dq — like jq, but for docs: offline docs search for humans and AI agents"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+readme = "../../README.md"
+keywords = ["documentation", "offline", "search", "devdocs", "cli"]
+categories = ["command-line-utilities", "development-tools"]
+
+[[bin]]
+name = "dq"
+path = "src/bin/dq.rs"
+
+[[bin]]
+name = "ddq"
+path = "src/bin/ddq.rs"
+
+[dependencies]
+dq-app.workspace = true
+dq-core.workspace = true
+dq-embed.workspace = true
+dq-mcp.workspace = true
+dq-tui.workspace = true
+anyhow.workspace = true
+clap.workspace = true
+indicatif.workspace = true
+tokio.workspace = true
+
+[dev-dependencies]
+dq-testkit.workspace = true
+tempfile.workspace = true
+rmcp = { workspace = true, features = ["client", "transport-child-process"] }
+serde_json.workspace = true

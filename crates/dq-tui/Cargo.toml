@@ -1,0 +1,29 @@
+[package]
+name = "dq-tui"
+description = "Part of dq (offline docs search): terminal user interface"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+
+[dependencies]
+dq-app.workspace = true
+dq-core.workspace = true
+dq-embed.workspace = true
+dq-ingest-devdocs.workspace = true
+dq-search.workspace = true
+anyhow.workspace = true
+pulldown-cmark.workspace = true
+ratatui.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+syntect.workspace = true
+tokio.workspace = true
+two-face.workspace = true
+
+[dev-dependencies]
+dq-testkit.workspace = true
+serde_json.workspace = true
+tempfile.workspace = true
+tokio.workspace = true

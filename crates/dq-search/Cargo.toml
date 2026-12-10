@@ -1,0 +1,20 @@
+[package]
+name = "dq-search"
+description = "Search abstraction: SearchBackend trait, symbol index, rank fusion, conformance suite"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+
+[features]
+conformance = []
+
+[dependencies]
+dq-core.workspace = true
+async-trait.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+tokio.workspace = true

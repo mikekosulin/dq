@@ -1,0 +1,40 @@
+# Changelog
+
+Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor version may break things; each break is listed under **Breaking** with what to do instead.
+
+## Unreleased
+
+## 0.1.0 — 2026-12-10
+
+The first release. dq works, but it is young: expect rough edges.
+
+### Added
+
+Docsets
+- `dq install <name>...` downloads docsets from DevDocs. A name can be a slug (`python~3.13`), a name (`python`) or an alias (`py`). Downloads show progress.
+- `dq catalog [query]` finds docsets in the DevDocs catalog. dq keeps a copy of the catalog for offline use.
+- `dq update` updates installed docsets and docsets from an older dq.
+- `dq import <slug> <dir>` imports a DevDocs docset from its `index.json` and `db.json`.
+- `dq list` shows the installed docsets.
+
+Search
+- `dq search`: symbol lookup (exact, prefix, segment, substring, fuzzy) and full-text search (BM25 via tantivy), optionally limited to docsets with `-d`.
+- A docset prefix limits a search to one docset: `ruby hash` or `ruby:hash`, in every interface.
+- Optional semantic search: `dq semantic on` downloads a model2vec model (`minishlab/potion-retrieval-32M`, about 130 MB) and combines full text and meaning. Off by default; `dq semantic off` deletes the model and the vectors.
+
+Terminal interface (`dq` or `dq tui`)
+- Tabs: search, docsets (install, update and remove with progress) and settings.
+- A first-run screen offers the docs for the project in the current folder. `dq setup` opens it again.
+- Rendered pages with syntax highlighting, tables and lists, opened at the selected symbol or section. `Ctrl-R` shows the raw Markdown.
+- Reader keys: page and half-page scrolling, jumps between headings, find in page, links, back and forward, bookmarks, copy a code block.
+- An outline of the page, recent pages and bookmarks on an empty search, and a scope of docsets under the search box.
+- Layouts (side by side, stacked, page only), resizable panels, Vim keys, accent colors from the terminal palette or fixed colors.
+- The mouse works everywhere: tabs, results, links, buttons, the scrollbar and the border between the panels.
+
+AI agents
+- `dq mcp`: an MCP server on stdin and stdout with the tools `search_docs`, `get_page`, `list_docsets`, `find_docsets` and `install_docset`.
+
+Other
+- `ddq`: the same program, for systems where `dq` is taken.
+- Binaries for macOS (Apple silicon and Intel), Linux (x86-64 and ARM64) and Windows.
+- A `SearchBackend` interface with a shared test suite, so other search engines can be plugged in.

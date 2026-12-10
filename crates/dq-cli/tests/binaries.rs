@@ -1,0 +1,181 @@
+use std::path::PathBuf;
+use std::process::Command;
+
+fn fixture() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../dq-ingest-devdocs/tests/fixtures/demo")
+}
+
+fn run(bin: &str, data: &std::path::Path, args: &[&str]) -> String {
+    let out = Command::new(bin).env("DQ_DATA", data).args(args).output().unwrap();
+    assert!(out.status.success(), "{bin} {args:?}: {}", String::from_utf8_lossy(&out.stderr));
+    String::from_utf8(out.stdout).unwrap()
+}
+
+#[test]
+fn ddq_alias_behaves_like_dq() {
+    let data = tempfile::tempdir().unwrap();
+    let dq = env!("CARGO_BIN_EXE_dq");
+    let ddq = env!("CARGO_BIN_EXE_ddq");
+
+    run(dq, data.path(), &["import", "demo", fixture().to_str().unwrap()]);
+    let a = run(dq, data.path(), &["search", "push"]);
+    let b = run(ddq, data.path(), &["search", "push"]);
+    assert_eq!(a, b);
+    assert!(a.contains("Vec::push"), "{a}");
+}
+
+#[test]
+fn help_uses_invoked_binary_name() {
+    let ddq = env!("CARGO_BIN_EXE_ddq");
+    let out = Command::new(ddq).arg("--help").output().unwrap();
+    let help = String::from_utf8(out.stdout).unwrap();
+    assert!(help.contains("Usage: ddq"), "{help}");
+}
+
+#[test]
+fn help_describes_every_command() {
+    let out = Command::new(env!("CARGO_BIN_EXE_dq")).arg("--help").output().unwrap();
+    let help = String::from_utf8(out.stdout).unwrap();
+    for line in [
+        "Offline docs search for you and your AI",
+        "install  Download and install docsets from DevDocs",
+        "catalog  Search the DevDocs catalog of docsets",
+        "update   Update installed docsets from DevDocs",
+        "import   Import a DevDocs docset from a directory with index.json and db.json",
+        "list     Show the installed docsets",
+        "search   Search symbols and docs text",
+        "mcp      Run the MCP server on stdin/stdout for AI agents",
+        "tui      Open the terminal interface (default in a terminal)",
+    ] {
+        let squash = |t: &str| t.split_whitespace().collect::<Vec<_>>().join(" ");
+        assert!(squash(&help).contains(&squash(line)), "missing {line:?} in:\n{help}");
+    }
+}
+
+fn run_with(bin: &str, data: &std::path::Path, server: &dq_testkit::DevDocsServer, args: &[&str]) -> String {
+    let out = Command::new(bin)
+        .env("DQ_DATA", data)
+        .env("DQ_DEVDOCS_URL", &server.url)
+        .env("DQ_DEVDOCS_DOCS_URL", &server.url)
+        .args(args)
+        .output()
+        .unwrap();
+    assert!(out.status.success(), "{bin} {args:?}: {}", String::from_utf8_lossy(&out.stderr));
+    String::from_utf8(out.stdout).unwrap()
+}
+
+#[test]
+fn install_then_search_in_two_commands() {
+    let server = dq_testkit::DevDocsServer::start();
+    let data = tempfile::tempdir().unwrap();
+    let dq = env!("CARGO_BIN_EXE_dq");
+    let out = run_with(dq, data.path(), &server, &["install", "py", "demo"]);
+    assert!(out.contains("Installed Python 3.13.8 (python~3.13)"), "{out}");
+    assert!(out.contains("Installed Demo 1.2.3 (demo)"), "{out}");
+    assert!(run_with(dq, data.path(), &server, &["search", "push"]).contains("Vec::push"));
+    let list = run_with(dq, data.path(), &server, &["list"]);
+    assert!(list.contains("python~3.13") && list.contains("Python 3.13.8"), "{list}");
+}
+
+#[test]
+fn catalog_lists_matching_docsets_and_marks_installed() {
+    let server = dq_testkit::DevDocsServer::start();
+    let data = tempfile::tempdir().unwrap();
+    let dq = env!("CARGO_BIN_EXE_dq");
+    run_with(dq, data.path(), &server, &["install", "react"]);
+    let out = run_with(dq, data.path(), &server, &["catalog", "react"]);
+    let lines: Vec<_> = out.lines().collect();
+    assert_eq!(lines.len(), 2, "{out}");
+    assert!(lines[0].starts_with("* react ") && lines[0].contains("React 19.3"), "{out}");
+    assert!(lines[1].starts_with("  react~18 "), "{out}");
+}
+
+#[test]
+fn no_arguments_without_a_terminal_prints_help() {
+    let data = tempfile::tempdir().unwrap();
+    let out = Command::new(env!("CARGO_BIN_EXE_dq")).env("DQ_DATA", data.path()).output().unwrap();
+    assert!(out.status.success());
+    assert!(String::from_utf8(out.stdout).unwrap().contains("Usage: dq"));
+}
+
+#[test]
+fn update_reinstalls_docsets_from_an_older_dq_and_search_warns_before() {
+    let server = dq_testkit::DevDocsServer::start();
+    let data = tempfile::tempdir().unwrap();
+    let dq = env!("CARGO_BIN_EXE_dq");
+    run_with(dq, data.path(), &server, &["install", "demo"]);
+    let old = r#"{"id":"demo","name":"Demo","version":null,"release":"1.2.3","attribution":null}"#;
+    std::fs::write(data.path().join("docsets/demo.json"), old).unwrap();
+
+    let out = Command::new(dq).env("DQ_DATA", data.path()).args(["search", "push"]).output().unwrap();
+    let err = String::from_utf8(out.stderr).unwrap();
+    assert!(err.contains("dq update"), "{err}");
+
+    let out = run_with(dq, data.path(), &server, &["update"]);
+    assert!(out.contains("Updated demo"), "{out}");
+    let out = Command::new(dq).env("DQ_DATA", data.path()).args(["search", "push"]).output().unwrap();
+    assert!(!String::from_utf8(out.stderr).unwrap().contains("dq update"));
+}
+
+#[test]
+fn semantic_search_is_off_by_default_and_rejects_unknown_models() {
+    let data = tempfile::tempdir().unwrap();
+    let dq = env!("CARGO_BIN_EXE_dq");
+    let out = Command::new(dq).env("DQ_DATA", data.path()).arg("semantic").output().unwrap();
+    assert!(out.status.success());
+    assert!(String::from_utf8(out.stdout).unwrap().contains("Semantic search is off"));
+
+    let out = Command::new(dq)
+        .env("DQ_DATA", data.path())
+        .args(["semantic", "on", "--model", "nope/nope"])
+        .output()
+        .unwrap();
+    assert!(!out.status.success());
+    let err = String::from_utf8(out.stderr).unwrap();
+    assert!(err.contains("minishlab/potion-retrieval-32M"), "{err}");
+
+    let out = Command::new(dq).env("DQ_DATA", data.path()).args(["semantic", "off"]).output().unwrap();
+    assert!(out.status.success());
+    assert!(String::from_utf8(out.stdout).unwrap().contains("Semantic search is off"));
+}
+
+#[test]
+fn help_lists_semantic() {
+    let out = Command::new(env!("CARGO_BIN_EXE_dq")).arg("--help").output().unwrap();
+    let help = String::from_utf8(out.stdout).unwrap();
+    assert!(help.contains("semantic") && help.contains("Turn semantic search on or off"), "{help}");
+}
+
+#[test]
+fn install_and_update_report_progress_on_stderr() {
+    let server = dq_testkit::DevDocsServer::start();
+    let data = tempfile::tempdir().unwrap();
+    let dq = env!("CARGO_BIN_EXE_dq");
+    let run = |args: &[&str]| {
+        let out = Command::new(dq)
+            .env("DQ_DATA", data.path())
+            .env("DQ_DEVDOCS_URL", &server.url)
+            .env("DQ_DEVDOCS_DOCS_URL", &server.url)
+            .args(args)
+            .output()
+            .unwrap();
+        assert!(out.status.success());
+        String::from_utf8(out.stderr).unwrap()
+    };
+    let err = run(&["install", "demo", "react"]);
+    for line in [
+        "Downloading the DevDocs catalog",
+        "[1/2] demo: downloading db.json",
+        "[1/2] demo: indexing 5 sections",
+        "[2/2] react: downloading index.json",
+    ] {
+        assert!(err.contains(line), "missing {line:?} in:\n{err}");
+    }
+
+    let old = r#"{"id":"demo","name":"Demo","version":null,"release":"1.2.3","attribution":null}"#;
+    std::fs::write(data.path().join("docsets/demo.json"), old).unwrap();
+    let err = run(&["update"]);
+    assert!(err.contains("Downloading the DevDocs catalog"), "{err}");
+    assert!(err.contains("demo: converting pages"), "{err}");
+    assert!(!err.contains("react:"), "{err}");
+}
