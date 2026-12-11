@@ -119,6 +119,7 @@ pub struct ImportStats {
 pub struct SearchResults {
     pub symbols: Vec<Entry>,
     pub chunks: Vec<Hit>,
+    pub sources: Vec<Docset>,
 }
 
 impl SearchResults {
@@ -128,6 +129,10 @@ impl SearchResults {
 
     pub fn to_markdown(&self, section_chars: usize) -> String {
         let mut out = String::new();
+        if !self.sources.is_empty() {
+            let names: Vec<_> = self.sources.iter().map(|d| format!("{} ({})", d.title(), d.id)).collect();
+            out.push_str(&format!("Docs: {}\n\n", names.join(", ")));
+        }
         if !self.symbols.is_empty() {
             out.push_str("## Symbols\n");
             for e in &self.symbols {
@@ -473,7 +478,7 @@ impl App {
             if docsets.is_empty() { self.split_query(text)? } else { (vec![], text.to_string()) };
         let (docsets, text) =
             if prefixed.is_empty() { (docsets, text) } else { (prefixed.as_slice(), rest.as_str()) };
-        let symbols = self
+        let symbols: Vec<Entry> = self
             .load_symbols(docsets)?
             .search(text, docsets, limit)
             .into_iter()
@@ -491,7 +496,14 @@ impl App {
             }
             None => lexical.into_iter().take(limit).collect(),
         };
-        Ok(SearchResults { symbols, chunks })
+        let mut ids: Vec<&DocsetId> = Vec::new();
+        for id in symbols.iter().map(|e| &e.docset).chain(chunks.iter().map(|h| &h.docset)) {
+            if !ids.contains(&id) {
+                ids.push(id);
+            }
+        }
+        let sources = ids.into_iter().map(|id| Ok(self.meta(id)?.docset)).collect::<Result<_>>()?;
+        Ok(SearchResults { symbols, chunks, sources })
     }
 
     pub fn split_query(&self, query: &str) -> Result<(Vec<DocsetId>, String)> {

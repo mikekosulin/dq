@@ -109,3 +109,18 @@ async fn update_skips_current_docsets_and_local_imports() {
     let downloads = server.paths()[before..].iter().filter(|p| p.contains("/db.json")).count();
     assert_eq!(downloads, 0);
 }
+
+#[tokio::test]
+async fn search_results_name_the_docset_versions_they_come_from() {
+    let server = DevDocsServer::start();
+    let data = tempfile::tempdir().unwrap();
+    let app = App::open(data.path()).unwrap();
+    app.install(&remote(&server), "py").await.unwrap();
+    app.install(&remote(&server), "demo").await.unwrap();
+
+    let res = app.search("push", &[DocsetId::new("python~3.13")], 5).await.unwrap();
+    let titles: Vec<_> = res.sources.iter().map(|d| d.title()).collect();
+    assert_eq!(titles, ["Python 3.13.8"]);
+    let md = res.to_markdown(100);
+    assert!(md.starts_with("Docs: Python 3.13.8 (python~3.13)\n"), "{md}");
+}
