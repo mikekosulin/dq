@@ -702,7 +702,8 @@ impl Ui {
         self.items.extend(res.symbols.into_iter().take(SYMBOLS).map(Item::Symbol));
         let mut per_page: std::collections::HashMap<(String, String), usize> = Default::default();
         for h in res.chunks {
-            let n = per_page.entry((h.docset.to_string(), h.path.clone())).or_default();
+            let page = h.path.split('#').next().unwrap_or(&h.path).to_string();
+            let n = per_page.entry((h.docset.to_string(), page)).or_default();
             *n += 1;
             if *n <= SECTIONS_PER_PAGE {
                 self.items.push(Item::Section(h));

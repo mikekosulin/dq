@@ -82,8 +82,15 @@ fn chunks_split_at_headings_with_heading_trail() {
     assert!(push.text.contains("Appends an element"));
     assert!(push.text.contains("v.push(1);"));
     assert!(!push.text.contains("Removes the last"));
-    assert_eq!(push.path, "vec");
+    assert_eq!(push.path, "vec#method.push");
     assert_eq!(push.docset, demo());
+}
+
+#[test]
+fn chunk_path_points_to_the_nearest_heading_with_an_anchor() {
+    let pages = parse_db(&demo(), DB).unwrap();
+    let paths: Vec<_> = chunk_page(&pages[1]).into_iter().map(|c| c.path).collect();
+    assert_eq!(paths, ["vec", "vec#method.push", "vec#method.pop", "vec#method.pop"]);
 }
 
 #[test]

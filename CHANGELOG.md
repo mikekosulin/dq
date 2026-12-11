@@ -13,6 +13,7 @@ Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor ve
 
 - `dq search` exits with code 1 if nothing matches.
 - The MCP tool `get_page` returns only the section when the path has `#anchor`. To get the full page, remove the anchor.
+- Section results have the anchor of their heading in the path, so `dq read` and `get_page` return only that section. The data format changed: run `dq update`.
 
 ## 0.1.0 — 2026-12-10
 

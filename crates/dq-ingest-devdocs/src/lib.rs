@@ -155,19 +155,23 @@ pub fn parse_db(docset: &DocsetId, json: &str) -> Result<Vec<Page>> {
 
 pub fn chunk_page(page: &Page) -> Vec<Chunk> {
     let mut chunks = Vec::new();
-    let mut trail: Vec<(usize, String)> = Vec::new();
+    let mut trail: Vec<(usize, String, Option<String>)> = Vec::new();
     let mut section = String::new();
     let mut has_body = false;
     let mut fence: Option<&str> = None;
 
-    let mut flush = |trail: &[(usize, String)], section: &mut String, has_body: &mut bool| {
+    let mut flush = |trail: &[(usize, String, Option<String>)], section: &mut String, has_body: &mut bool| {
         if *has_body {
             let text = section.trim().to_string();
+            let path = match trail.iter().rev().find_map(|(_, _, a)| a.as_deref()) {
+                Some(anchor) => format!("{}#{anchor}", page.path),
+                None => page.path.clone(),
+            };
             chunks.push(Chunk {
                 id: ChunkId::for_text(&text),
                 docset: page.docset.clone(),
-                path: page.path.clone(),
-                headings: trail.iter().map(|(_, h)| h.clone()).collect(),
+                path,
+                headings: trail.iter().map(|(_, h, _)| h.clone()).collect(),
                 text,
             });
         }
@@ -175,7 +179,11 @@ pub fn chunk_page(page: &Page) -> Vec<Chunk> {
         *has_body = false;
     };
 
-    for line in page.markdown.lines() {
+    let mut start = 0;
+    for raw in page.markdown.split_inclusive('\n') {
+        let line_start = start;
+        start += raw.len();
+        let line = raw.trim_end_matches(['\n', '\r']);
         let trimmed = line.trim_start();
         if let Some(open) = fence {
             if trimmed.starts_with(open) {
@@ -185,10 +193,15 @@ pub fn chunk_page(page: &Page) -> Vec<Chunk> {
             fence = Some(&trimmed[..3]);
         } else if let Some((level, heading)) = parse_heading(line) {
             flush(&trail, &mut section, &mut has_body);
-            while trail.last().is_some_and(|(l, _)| *l >= level) {
+            while trail.last().is_some_and(|(l, _, _)| *l >= level) {
                 trail.pop();
             }
-            trail.push((level, heading));
+            let anchor = page
+                .anchors
+                .iter()
+                .find(|(_, at)| (line_start..=line_start + line.len()).contains(at))
+                .map(|(a, _)| a.clone());
+            trail.push((level, heading, anchor));
             section.push_str(line);
             section.push('\n');
             continue;

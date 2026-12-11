@@ -41,7 +41,7 @@ impl Remote {
     }
 }
 
-pub const FORMAT: u32 = 3;
+pub const FORMAT: u32 = 4;
 
 #[derive(serde::Serialize, serde::Deserialize)]
 struct Meta {

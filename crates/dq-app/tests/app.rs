@@ -179,6 +179,6 @@ async fn search_results_render_as_markdown_with_section_text() {
     let res = app.search("push", &[], 5).await.unwrap();
     let md = res.to_markdown(30);
     assert!(md.contains("- Vec::push (Methods): demo/vec#method.push"), "{md}");
-    assert!(md.contains("### demo/vec › Vec › push"), "{md}");
+    assert!(md.contains("### demo/vec#method.push › Vec › push"), "{md}");
     assert!(md.contains("Appends an element") && !md.contains("Appends an element to the back"), "{md}");
 }
