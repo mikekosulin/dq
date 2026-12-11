@@ -426,13 +426,7 @@ impl App {
             let p = src.join(name);
             fs::read_to_string(&p).with_context(|| format!("reading {}", p.display()))
         };
-        let docset = Docset {
-            id: DocsetId::new(slug),
-            name: slug.to_string(),
-            version: None,
-            release: None,
-            attribution: None,
-        };
+        let docset = Docset { id: DocsetId::new(slug), name: slug.to_string(), ..Default::default() };
         self.import_devdocs(&docset, 0, &read("index.json")?, &read("db.json")?).await
     }
 
@@ -443,10 +437,50 @@ impl App {
         index_json: &str,
         db_json: &str,
     ) -> Result<ImportStats> {
-        let docset = meta.id.clone();
         self.report(Progress::Parse);
-        let entries = parse_index(&docset, index_json).context("parsing index.json")?;
-        let pages = parse_db(&docset, db_json).context("parsing db.json")?;
+        let entries = parse_index(&meta.id, index_json).context("parsing index.json")?;
+        let pages = parse_db(&meta.id, db_json).context("parsing db.json")?;
+        self.store(meta, mtime, &entries, &pages).await
+    }
+
+    pub async fn add(&self, dir: &Path, name: Option<&str>) -> Result<InstallReport> {
+        let dir = dir.canonicalize().with_context(|| format!("reading {}", dir.display()))?;
+        let folder = dir.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        let id = match name {
+            Some(n) => DocsetId::new(checked_name(n)?),
+            None => DocsetId::new(name_from(&folder)),
+        };
+        if id.as_str().is_empty() {
+            anyhow::bail!("cannot make a docset name from `{folder}`. Give one with --name");
+        }
+        if self.installed()?.contains(&id) && self.meta(&id)?.docset.source.is_none() {
+            anyhow::bail!("docset `{id}` is installed from DevDocs. Give another name with --name");
+        }
+        let docset = Docset {
+            id,
+            name: name.map_or(folder, str::to_string),
+            source: Some(dir.display().to_string()),
+            ..Default::default()
+        };
+        self.index_source(&docset).await
+    }
+
+    async fn index_source(&self, docset: &Docset) -> Result<InstallReport> {
+        let dir = Path::new(docset.source.as_deref().unwrap_or_default());
+        self.report(Progress::Parse);
+        let docs = dq_ingest_files::load_dir(&docset.id, dir)?;
+        let stats = self.store(docset, 0, &docs.entries, &docs.pages).await?;
+        Ok(InstallReport { docset: docset.clone(), stats })
+    }
+
+    async fn store(
+        &self,
+        meta: &Docset,
+        mtime: u64,
+        entries: &[Entry],
+        pages: &[Page],
+    ) -> Result<ImportStats> {
+        let docset = meta.id.clone();
         let chunks: Vec<_> = pages.iter().flat_map(chunk_page).collect();
 
         self.report(Progress::Index { chunks: chunks.len() });
@@ -461,7 +495,7 @@ impl App {
         }
         let by_path: BTreeMap<&str, &Page> = pages.iter().map(|p| (p.path.as_str(), p)).collect();
         fs::write(self.pages_path(&docset), serde_json::to_vec(&by_path)?).context("writing pages")?;
-        fs::write(self.symbols_path(&docset), serde_json::to_vec(&entries)?).context("writing symbols")?;
+        fs::write(self.symbols_path(&docset), serde_json::to_vec(entries)?).context("writing symbols")?;
         let meta = Meta { docset: meta.clone(), mtime, format: FORMAT };
         fs::write(self.meta_path(&docset), serde_json::to_vec(&meta)?).context("writing docset metadata")?;
 
@@ -650,13 +684,7 @@ impl App {
         if p.exists() {
             serde_json::from_slice(&fs::read(&p)?).with_context(|| format!("reading {}", p.display()))
         } else {
-            let docset = Docset {
-                name: id.to_string(),
-                id: id.clone(),
-                version: None,
-                release: None,
-                attribution: None,
-            };
+            let docset = Docset { name: id.to_string(), id: id.clone(), ..Default::default() };
             Ok(Meta { docset, mtime: 0, format: 0 })
         }
     }
@@ -706,20 +734,49 @@ impl App {
         let stale = self.stale(&catalog)?;
         let mut report = UpdateReport::default();
         let mut todo = Vec::new();
+        let mut local = Vec::new();
         for id in self.installed()? {
+            let meta = self.meta(&id)?;
+            if meta.docset.source.is_some() {
+                local.push(meta.docset);
+                continue;
+            }
             match catalog.items.iter().find(|i| i.slug == id.as_str()) {
                 None => report.skipped.push(id),
                 Some(item) if stale.contains(&id) => todo.push((id, item)),
                 Some(_) => report.current.push(id),
             }
         }
-        let total = todo.len();
+        let done = todo.len();
+        let total = done + local.len();
         for (n, (id, item)) in todo.into_iter().enumerate() {
             self.install_item(remote, item, n + 1, total).await?;
             report.updated.push(id);
         }
+        for (n, docset) in local.into_iter().enumerate() {
+            self.report(Progress::Docset { id: docset.id.clone(), n: done + n + 1, total });
+            self.index_source(&docset).await?;
+            report.updated.push(docset.id);
+        }
         Ok(report)
     }
+}
+
+fn name_char(c: char) -> bool {
+    c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, '-' | '_' | '.' | '~')
+}
+
+fn checked_name(name: &str) -> Result<String> {
+    let name = name.to_lowercase();
+    if name.is_empty() || !name.chars().all(name_char) {
+        anyhow::bail!("bad docset name `{name}`. Use letters, digits, `-`, `_`, `.` or `~`");
+    }
+    Ok(name)
+}
+
+fn name_from(folder: &str) -> String {
+    let raw: String = folder.to_lowercase().chars().map(|c| if name_char(c) { c } else { '-' }).collect();
+    raw.split('-').filter(|p| !p.is_empty()).collect::<Vec<_>>().join("-")
 }
 
 const PROJECT_FILES: &[(&str, &[&str])] = &[

@@ -11,6 +11,7 @@ repository.workspace = true
 dq-core.workspace = true
 dq-embed.workspace = true
 dq-ingest-devdocs.workspace = true
+dq-ingest-files.workspace = true
 dq-search.workspace = true
 dq-search-tantivy.workspace = true
 anyhow.workspace = true

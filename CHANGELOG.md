@@ -6,6 +6,8 @@ Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor ve
 
 ### Added
 
+- `dq add <folder>` adds your own docs from Markdown or HTML files. `dq update` reads the folder again.
+- `dq search` takes a query of several words without quotes: `dq search ruby hash`.
 - `dq read <docset/path>` prints a page as Markdown. With `#anchor`, it prints only that section.
 - `dq search --text` prints the text of each section, the same as the MCP tool `search_docs`.
 - `dq skill` prints an agent skill (`SKILL.md`) that teaches an agent to use the dq commands.

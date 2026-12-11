@@ -25,6 +25,13 @@ enum Cmd {
         #[arg(required = true, help = "Docset names, slugs or aliases, e.g. rust python~3.13 js")]
         names: Vec<String>,
     },
+    #[command(about = "Add your own docs: a folder with Markdown or HTML files")]
+    Add {
+        #[arg(help = "Folder with .md, .mdx or .html files")]
+        source: PathBuf,
+        #[arg(long, help = "Docset name [default: the folder name]")]
+        name: Option<String>,
+    },
     #[command(about = "Search the DevDocs catalog of docsets")]
     Catalog {
         query: Option<String>,
@@ -52,7 +59,8 @@ enum Cmd {
     Setup,
     #[command(about = "Search symbols and docs text")]
     Search {
-        query: String,
+        #[arg(required = true, help = "Symbol or words; put a docset name first to search only that docset")]
+        query: Vec<String>,
         #[arg(short, long = "docset", help = "Search only in this docset (repeat for more)")]
         docsets: Vec<String>,
         #[arg(short, long, default_value_t = 10, help = "Maximum number of results per group")]
@@ -101,6 +109,21 @@ fn model_spec(name: Option<&str>) -> Result<dq_embed::ModelSpec> {
     }
     let names: Vec<_> = known.iter().map(|m| m.repo.as_str()).collect();
     anyhow::bail!("unknown model `{name}`. Use one of: {}, or <repo>@<revision>", names.join(", "))
+}
+
+fn print_results(res: &dq_app::SearchResults) {
+    if !res.symbols.is_empty() {
+        println!("Symbols:");
+        for e in &res.symbols {
+            println!("  {:<40} {}/{}  [{}]", e.name, e.docset, e.path, e.kind);
+        }
+    }
+    if !res.chunks.is_empty() {
+        println!("Docs:");
+        for h in &res.chunks {
+            println!("  {:>6.2}  {}/{}  {}", h.score, h.docset, h.path, h.headings.join(" › "));
+        }
+    }
 }
 
 fn print_json(value: &impl serde::Serialize) -> Result<()> {
@@ -232,39 +255,42 @@ pub async fn run() -> Result<ExitCode> {
         Cmd::List if cli.json => print_json(&app.docsets()?)?,
         Cmd::List => {
             for d in app.docsets()? {
-                println!("{:<24} {}", d.id, d.title());
+                match &d.source {
+                    Some(src) => println!("{:<24} {}  ({src})", d.id, d.title()),
+                    None => println!("{:<24} {}", d.id, d.title()),
+                }
             }
+        }
+        Cmd::Add { source, name } => {
+            let r = app.add(&source, name.as_deref()).await?;
+            println!(
+                "Added {} ({}): {} symbols, {} pages",
+                r.docset.title(),
+                r.docset.id,
+                r.stats.entries,
+                r.stats.pages
+            );
         }
         Cmd::Search { query, docsets, limit, text } => {
             let old: Vec<String> = app.outdated()?.iter().map(|d| d.to_string()).collect();
             if !old.is_empty() {
                 eprintln!("dq: {} use an old data format. Run: dq update", old.join(", "));
             }
+            let query = query.join(" ");
             let docsets: Vec<_> = docsets.into_iter().map(DocsetId::new).collect();
             let res = app.search(&query, &docsets, limit).await?;
             if res.is_empty() {
                 eprintln!("dq: no results for `{query}`. Run `dq list` to see installed docsets.");
-                return Ok(ExitCode::FAILURE);
             }
             if cli.json {
                 print_json(&res.to_json(SECTION_CHARS))?;
-                return Ok(ExitCode::SUCCESS);
-            }
-            if text {
+            } else if text {
                 print!("{}", res.to_markdown(SECTION_CHARS));
-                return Ok(ExitCode::SUCCESS);
+            } else {
+                print_results(&res);
             }
-            if !res.symbols.is_empty() {
-                println!("Symbols:");
-                for e in &res.symbols {
-                    println!("  {:<40} {}/{}  [{}]", e.name, e.docset, e.path, e.kind);
-                }
-            }
-            if !res.chunks.is_empty() {
-                println!("Docs:");
-                for h in &res.chunks {
-                    println!("  {:>6.2}  {}/{}  {}", h.score, h.docset, h.path, h.headings.join(" › "));
-                }
+            if res.is_empty() {
+                return Ok(ExitCode::FAILURE);
             }
         }
         Cmd::Read { target } => {

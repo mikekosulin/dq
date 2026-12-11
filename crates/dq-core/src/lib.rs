@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use std::fmt;
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct DocsetId(pub String);
 
@@ -20,13 +20,15 @@ impl fmt::Display for DocsetId {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Docset {
     pub id: DocsetId,
     pub name: String,
     pub version: Option<String>,
     pub release: Option<String>,
     pub attribution: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source: Option<String>,
 }
 
 impl Docset {
@@ -164,13 +166,7 @@ mod tests {
 
     #[test]
     fn docset_title_adds_release() {
-        let mut d = Docset {
-            id: DocsetId::new("x"),
-            name: "X".into(),
-            version: None,
-            release: None,
-            attribution: None,
-        };
+        let mut d = Docset { id: DocsetId::new("x"), name: "X".into(), ..Default::default() };
         assert_eq!(d.title(), "X");
         d.release = Some("1.2".into());
         assert_eq!(d.title(), "X 1.2");

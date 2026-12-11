@@ -44,6 +44,17 @@ dq                       # open the terminal UI
 
 Type `push`. That is all.
 
+## Your own docs
+
+Add a folder with Markdown (`.md`, `.mdx`) or HTML files. For example, the docs of your project or of a library that DevDocs does not have:
+
+```bash
+dq add ./docs --name myapp
+dq search myapp install
+```
+
+dq skips hidden folders, `node_modules` and `target`. The docset gets the name of the folder if you do not give `--name`. `dq update` reads the folder again. Your docs work like other docsets in the terminal UI, the shell and MCP.
+
 ## In the terminal
 
 `dq` with no arguments opens the terminal UI. On the first start it offers the docs for the project in the current folder; `dq setup` shows that screen again. The UI has three tabs: **search**, **docsets** (install, update, remove, with progress) and **settings** (layout, outline, colors, mouse, Vim keys, semantic search).
@@ -97,6 +108,7 @@ dq catalog react      # find docsets in the DevDocs catalog
 dq install react~18   # install a specific version
 dq list               # show installed docsets
 dq update             # update docsets that are out of date
+dq add ./docs         # add your own docs from a folder
 ```
 
 Run `dq --help` for all commands.

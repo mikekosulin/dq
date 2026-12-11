@@ -102,6 +102,7 @@ impl DocsJsonItem {
             version: non_empty(&self.version),
             release: self.release.as_deref().and_then(non_empty),
             attribution: self.attribution.as_deref().and_then(non_empty),
+            source: None,
         }
     }
 }
@@ -138,19 +139,19 @@ pub fn parse_index(docset: &DocsetId, json: &str) -> Result<Vec<Entry>> {
 
 pub fn parse_db(docset: &DocsetId, json: &str) -> Result<Vec<Page>> {
     let db: BTreeMap<String, String> = serde_json::from_str(json)?;
-    db.into_iter()
-        .map(|(path, html)| {
-            let converted = htmd::convert(fence_pre(&mark_ids(&html)))
-                .map_err(|e| Error::Html { path: path.clone(), message: e.to_string() })?;
-            let (markdown, anchors) = extract_anchors(&converted);
-            let title = markdown
-                .lines()
-                .find_map(|l| l.strip_prefix("# "))
-                .map(|t| t.trim().to_string())
-                .unwrap_or_else(|| path.clone());
-            Ok(Page { docset: docset.clone(), path, title, markdown, anchors })
-        })
-        .collect()
+    db.into_iter().map(|(path, html)| html_page(docset, &path, &html)).collect()
+}
+
+pub fn html_page(docset: &DocsetId, path: &str, html: &str) -> Result<Page> {
+    let converted = htmd::convert(fence_pre(&mark_ids(html)))
+        .map_err(|e| Error::Html { path: path.to_string(), message: e.to_string() })?;
+    let (markdown, anchors) = extract_anchors(&converted);
+    let title = markdown
+        .lines()
+        .find_map(|l| l.strip_prefix("# "))
+        .map(|t| t.trim().to_string())
+        .unwrap_or_else(|| path.to_string());
+    Ok(Page { docset: docset.clone(), path: path.to_string(), title, markdown, anchors })
 }
 
 pub fn chunk_page(page: &Page) -> Vec<Chunk> {

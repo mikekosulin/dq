@@ -39,6 +39,7 @@ fn help_describes_every_command() {
     for line in [
         "Offline docs search for you and your AI",
         "install  Download and install docsets from DevDocs",
+        "add      Add your own docs: a folder with Markdown or HTML files",
         "catalog  Search the DevDocs catalog of docsets",
         "update   Update installed docsets from DevDocs",
         "import   Import a DevDocs docset from a directory with index.json and db.json",
@@ -284,4 +285,40 @@ fn skill_prints_an_agent_skill_that_uses_the_cli() {
     for cmd in ["dq search", "--text", "dq read", "dq list", "dq install", "--json"] {
         assert!(out.contains(cmd), "missing {cmd:?} in:\n{out}");
     }
+}
+
+#[test]
+fn add_a_folder_then_search_read_and_list_it() {
+    let src = tempfile::tempdir().unwrap();
+    std::fs::create_dir_all(src.path().join("guide")).unwrap();
+    std::fs::write(src.path().join("guide/setup.md"), "# Setup\n\n## Install\n\nRun make install.\n")
+        .unwrap();
+    let data = tempfile::tempdir().unwrap();
+    let dq = env!("CARGO_BIN_EXE_dq");
+
+    let out = run(dq, data.path(), &["add", src.path().to_str().unwrap(), "--name", "notes"]);
+    assert!(out.contains("Added notes (notes): 2 symbols, 1 pages"), "{out}");
+    let out = run(dq, data.path(), &["search", "notes", "Install"]);
+    assert!(out.contains("notes/guide/setup#install"), "{out}");
+    let out = run(dq, data.path(), &["read", "notes/guide/setup#install"]);
+    assert!(out.contains("Run make install."), "{out}");
+    let out = run(dq, data.path(), &["list"]);
+    assert!(
+        out.contains("notes") && out.contains(src.path().file_name().unwrap().to_str().unwrap()),
+        "{out}"
+    );
+}
+
+#[test]
+fn search_json_without_results_prints_empty_lists_and_exits_with_code_1() {
+    let data = imported();
+    let out = Command::new(env!("CARGO_BIN_EXE_dq"))
+        .env("DQ_DATA", data.path())
+        .args(["search", "zzzqqqxxx", "--json"])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(1));
+    let v: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(v["symbols"], serde_json::json!([]));
+    assert_eq!(v["sections"], serde_json::json!([]));
 }
