@@ -42,6 +42,7 @@ impl Remote {
 }
 
 pub const FORMAT: u32 = 4;
+const CONVERTS_FROM: u32 = 3;
 
 #[derive(serde::Serialize, serde::Deserialize)]
 struct Meta {
@@ -811,6 +812,34 @@ impl App {
             }
         }
         Ok(out)
+    }
+
+    pub fn convertible(&self) -> Result<Vec<DocsetId>> {
+        let mut out = Vec::new();
+        for id in self.installed()? {
+            if self.meta(&id)?.format == CONVERTS_FROM {
+                out.push(id);
+            }
+        }
+        Ok(out)
+    }
+
+    pub async fn migrate(&self) -> Result<Vec<DocsetId>> {
+        let mut done = Vec::new();
+        for id in self.convertible()? {
+            let meta = self.meta(&id)?;
+            let file = self.pages_path(&id);
+            let pages: BTreeMap<String, Page> = serde_json::from_slice(&fs::read(&file)?)
+                .with_context(|| format!("reading {}", file.display()))?;
+            let mut pages: Vec<Page> = pages.into_values().collect();
+            pages.iter_mut().for_each(dq_ingest_devdocs::anchors_onto_headings);
+            let file = self.symbols_path(&id);
+            let entries: Vec<Entry> = serde_json::from_slice(&fs::read(&file)?)
+                .with_context(|| format!("reading {}", file.display()))?;
+            self.store(&meta.docset, meta.mtime, &entries, &pages).await?;
+            done.push(id);
+        }
+        Ok(done)
     }
 
     pub fn stale(&self, catalog: &Catalog) -> Result<Vec<DocsetId>> {

@@ -145,16 +145,21 @@ pub fn parse_db(docset: &DocsetId, json: &str) -> Result<Vec<Page>> {
 pub fn html_page(docset: &DocsetId, path: &str, html: &str) -> Result<Page> {
     let converted = htmd::convert(fence_pre(&mark_ids(html)))
         .map_err(|e| Error::Html { path: path.to_string(), message: e.to_string() })?;
-    let (markdown, mut anchors) = extract_anchors(&converted);
-    for (_, at) in anchors.iter_mut() {
-        *at = onto_heading(&markdown, *at);
-    }
+    let (markdown, anchors) = extract_anchors(&converted);
     let title = markdown
         .lines()
         .find_map(|l| l.strip_prefix("# "))
         .map(|t| t.trim().to_string())
         .unwrap_or_else(|| path.to_string());
-    Ok(Page { docset: docset.clone(), path: path.to_string(), title, markdown, anchors })
+    let mut page = Page { docset: docset.clone(), path: path.to_string(), title, markdown, anchors };
+    anchors_onto_headings(&mut page);
+    Ok(page)
+}
+
+pub fn anchors_onto_headings(page: &mut Page) {
+    for (_, at) in page.anchors.iter_mut() {
+        *at = onto_heading(&page.markdown, *at);
+    }
 }
 
 pub fn chunk_page(page: &Page) -> Vec<Chunk> {

@@ -224,3 +224,31 @@ async fn read_a_symbol_outside_headings_ends_at_a_symbol_of_another_page() {
     assert!(text.contains("Return the length."), "{text}");
     assert!(!text.contains("Rather than being a function."), "{text}");
 }
+
+#[tokio::test]
+async fn docsets_from_dq_0_1_are_converted_without_a_download() {
+    let src = tempfile::tempdir().unwrap();
+    std::fs::write(src.path().join("index.json"), r#"{"entries":[],"types":[]}"#).unwrap();
+    std::fs::write(src.path().join("db.json"), r#"{"page":"<h1>T</h1>"}"#).unwrap();
+    let data = tempfile::tempdir().unwrap();
+    let app = App::open(data.path()).unwrap();
+    app.import_devdocs_dir("demo", src.path()).await.unwrap();
+
+    let pages = serde_json::json!({ "page": {
+        "docset": "demo", "path": "page", "title": "T",
+        "markdown": "# T\n\n\n## X\n\nBody of x.\n", "anchors": [["x", 4]]
+    }});
+    std::fs::write(data.path().join("pages/demo.json"), pages.to_string()).unwrap();
+    let meta_path = data.path().join("docsets/demo.json");
+    let mut meta: serde_json::Value = serde_json::from_slice(&std::fs::read(&meta_path).unwrap()).unwrap();
+    meta["format"] = 3.into();
+    std::fs::write(&meta_path, meta.to_string()).unwrap();
+    assert_eq!(app.outdated().unwrap(), [DocsetId::new("demo")]);
+
+    assert_eq!(app.migrate().await.unwrap(), [DocsetId::new("demo")]);
+    assert!(app.outdated().unwrap().is_empty());
+    let text = app.read(&DocsetId::new("demo"), "page#x").unwrap().unwrap();
+    assert!(text.contains("## X") && text.contains("Body of x."), "{text}");
+    let res = app.search("body", &[], 5).await.unwrap();
+    assert_eq!(res.chunks[0].path, "page#x");
+}

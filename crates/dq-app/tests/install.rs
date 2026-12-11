@@ -87,6 +87,8 @@ async fn docsets_from_an_older_format_are_outdated_and_update_reinstalls_them() 
     let old = serde_json::json!({ "id": "demo", "name": "Demo", "version": null, "release": "1.2.3", "attribution": null });
     std::fs::write(&meta, old.to_string()).unwrap();
     assert_eq!(app.outdated().unwrap(), [DocsetId::new("demo")]);
+    assert!(app.migrate().await.unwrap().is_empty());
+    assert_eq!(app.outdated().unwrap(), [DocsetId::new("demo")]);
 
     let report = app.update(&remote(&server)).await.unwrap();
     assert_eq!(report.updated, [DocsetId::new("demo")]);

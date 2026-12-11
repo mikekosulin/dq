@@ -162,6 +162,14 @@ pub async fn run() -> Result<ExitCode> {
         return Ok(ExitCode::SUCCESS);
     }
     let app = App::open(&data)?;
+    let old = app.convertible()?;
+    if !old.is_empty() {
+        let names: Vec<String> = old.iter().map(|d| d.to_string()).collect();
+        eprintln!("dq: converting {} to the new data format", names.join(", "));
+        if let Err(e) = app.migrate().await {
+            eprintln!("dq: {e:#}");
+        }
+    }
     match cmd {
         Cmd::Skill => unreachable!(),
         Cmd::Tui => dq_tui::run(app, remote(), false).await?,

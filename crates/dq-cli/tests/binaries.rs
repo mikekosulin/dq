@@ -121,6 +121,31 @@ fn update_reinstalls_docsets_from_an_older_dq_and_search_warns_before() {
 }
 
 #[test]
+fn docsets_from_dq_0_1_are_converted_before_the_command() {
+    let data = imported();
+    let meta_path = data.path().join("docsets/demo.json");
+    let mut meta: serde_json::Value = serde_json::from_slice(&std::fs::read(&meta_path).unwrap()).unwrap();
+    meta["format"] = 3.into();
+    std::fs::write(&meta_path, meta.to_string()).unwrap();
+
+    let out = Command::new(env!("CARGO_BIN_EXE_dq"))
+        .env("DQ_DATA", data.path())
+        .args(["search", "push"])
+        .output()
+        .unwrap();
+    let err = String::from_utf8(out.stderr).unwrap();
+    assert!(out.status.success(), "{err}");
+    assert!(err.contains("converting demo to the new data format"), "{err}");
+    assert!(!err.contains("dq update"), "{err}");
+    let out = Command::new(env!("CARGO_BIN_EXE_dq"))
+        .env("DQ_DATA", data.path())
+        .args(["search", "push"])
+        .output()
+        .unwrap();
+    assert!(!String::from_utf8(out.stderr).unwrap().contains("data format"));
+}
+
+#[test]
 fn semantic_search_is_off_by_default_and_rejects_unknown_models() {
     let data = tempfile::tempdir().unwrap();
     let dq = env!("CARGO_BIN_EXE_dq");

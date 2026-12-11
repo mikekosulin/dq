@@ -10,7 +10,6 @@ Your own docs, docs in the versions that your project uses, and a CLI that agent
 
 ### Breaking
 
-- The data format changed. After the upgrade, run `dq update`. Until then, `dq search` shows a warning and sections have no anchors.
 - The MCP tool `get_page` returns only one section when the path has `#anchor`. To get the full page, remove the anchor from the path.
 - `dq search` exits with code 1 if nothing matches. Scripts that need code 0 can add `|| true`.
 
@@ -34,6 +33,7 @@ Shell and agents
 
 ### Changed
 
+- The data format changed. When dq starts, it converts the docsets of dq 0.1 to the new format. It does not download them again.
 - Section results have the anchor of their heading in the path, also when the anchor is on an element around the heading. `dq read`, `get_page` and the terminal UI open that section.
 
 ## 0.1.0 — 2026-12-10
