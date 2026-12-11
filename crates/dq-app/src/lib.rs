@@ -141,7 +141,10 @@ impl SearchResults {
             }
         }
         if !self.chunks.is_empty() {
-            out.push_str("\n## Sections\n");
+            if !self.symbols.is_empty() {
+                out.push('\n');
+            }
+            out.push_str("## Sections\n");
             for h in &self.chunks {
                 out.push_str(&format!("\n### {}/{} › {}\n\n", h.docset, h.path, h.headings.join(" › ")));
                 out.push_str(cut(&h.text, section_chars));

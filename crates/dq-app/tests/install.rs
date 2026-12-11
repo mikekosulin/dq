@@ -122,5 +122,6 @@ async fn search_results_name_the_docset_versions_they_come_from() {
     let titles: Vec<_> = res.sources.iter().map(|d| d.title()).collect();
     assert_eq!(titles, ["Python 3.13.8"]);
     let md = res.to_markdown(100);
-    assert!(md.starts_with("Docs: Python 3.13.8 (python~3.13)\n"), "{md}");
+    assert!(md.starts_with("Docs: Python 3.13.8 (python~3.13)\n\n## "), "{md}");
+    assert!(!md.contains("\n\n\n"), "{md}");
 }
