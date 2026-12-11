@@ -1,0 +1,13 @@
+# Quickstart
+
+Install with `acme init`.
+
+# Client
+
+## connect
+
+Opens a connection.
+
+```text
+# not a page
+```

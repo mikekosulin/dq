@@ -61,3 +61,37 @@ fn load_dir_without_docs_is_an_error() {
     let err = load_dir(&id(), dir.path()).unwrap_err().to_string();
     assert!(err.contains("no Markdown or HTML files"), "{err}");
 }
+
+#[test]
+fn split_full_makes_a_page_per_top_heading() {
+    let text = "Intro text.\n\n# Quick start\n\nA.\n\n# Client\n\n## connect\n\nB.\n\n```\n# not a page\n```\n\n# Client\n\nC.\n";
+    let pages = dq_ingest_files::split_full(&id(), text);
+    let paths: Vec<_> = pages.iter().map(|p| p.path.as_str()).collect();
+    assert_eq!(paths, ["index", "quick-start", "client", "client-1"]);
+    assert_eq!(pages[2].title, "Client");
+    assert!(pages[2].markdown.contains("# not a page"), "{}", pages[2].markdown);
+    assert!(pages[2].anchor("connect").is_some());
+}
+
+#[test]
+fn llms_links_resolve_against_the_index_and_stay_on_its_host() {
+    let text = "# Acme\n\n- [A](/docs/a.md): first\n- [B](b.md)\n- [C](https://acme.dev/c.md#part)\n- [D](https://other.dev/d.md)\n- [A again](/docs/a.md)\n";
+    let links = dq_ingest_files::llms_links(text, "https://acme.dev/docs/llms.txt");
+    assert_eq!(links, ["https://acme.dev/docs/a.md", "https://acme.dev/docs/b.md", "https://acme.dev/c.md"]);
+}
+
+#[test]
+fn url_helpers() {
+    use dq_ingest_files::{name_from_url, page_path};
+    let index = "https://acme.dev/llms.txt";
+    assert_eq!(page_path("https://acme.dev/docs/a.md", index), "docs/a");
+    assert_eq!(page_path("https://acme.dev/", index), "index");
+    assert_eq!(page_path("https://acme.dev/guide/start.html?x=1", index), "guide/start");
+    let index = "https://acme.dev/uv/llms.txt";
+    assert_eq!(page_path("https://acme.dev/uv/concepts/resolution/index.md", index), "concepts/resolution");
+    assert_eq!(page_path("https://acme.dev/uv/index.md", index), "index");
+    assert_eq!(page_path("https://acme.dev/other/a.md", index), "other/a");
+    assert_eq!(name_from_url("https://docs.acme.dev/llms.txt"), "acme");
+    assert_eq!(name_from_url("https://www.react.dev/llms-full.txt"), "react");
+    assert_eq!(name_from_url("http://127.0.0.1:8080/llms.txt"), "127-0-0-1");
+}

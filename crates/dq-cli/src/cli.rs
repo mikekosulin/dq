@@ -25,10 +25,10 @@ enum Cmd {
         #[arg(required = true, help = "Docset names, slugs or aliases, e.g. rust python~3.13 js")]
         names: Vec<String>,
     },
-    #[command(about = "Add your own docs: a folder with Markdown or HTML files")]
+    #[command(about = "Add your own docs: a folder with Markdown or HTML files, or an llms.txt URL")]
     Add {
-        #[arg(help = "Folder with .md, .mdx or .html files")]
-        source: PathBuf,
+        #[arg(help = "Folder with .md, .mdx or .html files, or a URL of llms.txt or llms-full.txt")]
+        source: String,
         #[arg(long, help = "Docset name [default: the folder name]")]
         name: Option<String>,
     },
@@ -262,7 +262,15 @@ pub async fn run() -> Result<ExitCode> {
             }
         }
         Cmd::Add { source, name } => {
-            let r = app.add(&source, name.as_deref()).await?;
+            let r = if source.starts_with("http://") || source.starts_with("https://") {
+                let status = Status::new();
+                let app = app.with_progress(status.sink());
+                let r = app.add_url(&source, name.as_deref()).await;
+                status.finish();
+                r?
+            } else {
+                app.add(std::path::Path::new(&source), name.as_deref()).await?
+            };
             println!(
                 "Added {} ({}): {} symbols, {} pages",
                 r.docset.title(),

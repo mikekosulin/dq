@@ -19,7 +19,7 @@ make check    # format check + clippy + tests: what CI runs
 |---|---|
 | `dq-core` | Docsets, entries, pages and chunks. A chunk ID is a hash of its text. |
 | `dq-ingest-devdocs` | Reads DevDocs JSON and the catalog. Changes pages to Markdown. Divides pages into sections. |
-| `dq-ingest-files` | Reads your own docs: Markdown and HTML files. Makes anchors and symbols from the headings. |
+| `dq-ingest-files` | Reads your own docs: Markdown and HTML files, `llms.txt` and `llms-full.txt`. Makes anchors and symbols from the headings. |
 | `dq-search` | The `SearchBackend` interface, symbol search, rank fusion and the tests that each backend must pass. |
 | `dq-search-tantivy` | The built-in full-text backend. |
 | `dq-app` | The application layer: install, update, search, pages. |

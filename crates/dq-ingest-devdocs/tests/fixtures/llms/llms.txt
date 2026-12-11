@@ -1,0 +1,13 @@
+# Acme
+
+> Acme is a demo library.
+
+## Docs
+
+- [Quickstart](/llms/quickstart.md): Start here
+- [Client](api/client.md): The client
+- [Missing](/llms/missing.md)
+
+## Optional
+
+- [Elsewhere](https://elsewhere.invalid/changelog.md)

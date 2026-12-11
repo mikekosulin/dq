@@ -79,18 +79,14 @@ fn last_segment(path: &str) -> String {
 
 pub fn markdown_page(docset: &DocsetId, path: &str, text: &str) -> Page {
     let (front_title, body) = split_front_matter(text);
-    let mut seen: HashMap<String, usize> = HashMap::new();
+    let mut seen = HashMap::new();
     let mut anchors = Vec::new();
     let found = headings(body);
     for h in &found {
         let base = slug(&h.text);
-        if base.is_empty() {
-            continue;
+        if !base.is_empty() {
+            anchors.push((unique(&mut seen, base), h.start + h.level + 1));
         }
-        let n = seen.entry(base.clone()).or_default();
-        let anchor = if *n == 0 { base } else { format!("{base}-{n}") };
-        *n += 1;
-        anchors.push((anchor, h.start + h.level + 1));
     }
     let title = found
         .iter()
@@ -161,7 +157,128 @@ pub fn load_dir(docset: &DocsetId, dir: &Path) -> Result<Docs> {
     if pages.is_empty() {
         bail!("no Markdown or HTML files in {}", dir.display());
     }
-    let pages: Vec<Page> = pages.into_values().collect();
-    let entries = pages.iter().flat_map(entries).collect();
-    Ok(Docs { pages, entries })
+    Ok(Docs::from_pages(pages.into_values().collect()))
+}
+
+impl Docs {
+    pub fn from_pages(pages: Vec<Page>) -> Self {
+        let entries = pages.iter().flat_map(entries).collect();
+        Self { pages, entries }
+    }
+}
+
+fn unique(seen: &mut HashMap<String, usize>, base: String) -> String {
+    let n = seen.entry(base.clone()).or_default();
+    let out = if *n == 0 { base } else { format!("{base}-{n}") };
+    *n += 1;
+    out
+}
+
+pub fn split_full(docset: &DocsetId, text: &str) -> Vec<Page> {
+    let tops: Vec<Heading> = headings(text).into_iter().filter(|h| h.level == 1).collect();
+    let mut seen = HashMap::new();
+    let mut pages = Vec::new();
+    let first = tops.first().map_or(text.len(), |h| h.start);
+    if !text[..first].trim().is_empty() {
+        pages.push(markdown_page(docset, &unique(&mut seen, "index".into()), &text[..first]));
+    }
+    for (i, h) in tops.iter().enumerate() {
+        let end = tops.get(i + 1).map_or(text.len(), |n| n.start);
+        let base = Some(slug(&h.text)).filter(|s| !s.is_empty()).unwrap_or_else(|| "page".into());
+        pages.push(markdown_page(docset, &unique(&mut seen, base), &text[h.start..end]));
+    }
+    pages
+}
+
+fn split_url(url: &str) -> Option<(&str, &str)> {
+    let scheme = url.find("://")? + 3;
+    let path = url[scheme..].find('/').map_or(url.len(), |i| scheme + i);
+    Some((&url[..path], &url[path..]))
+}
+
+fn resolve(base: &str, link: &str) -> Option<String> {
+    let link = link.split('#').next()?.trim();
+    if link.is_empty() {
+        return None;
+    }
+    if link.starts_with("http://") || link.starts_with("https://") {
+        return Some(link.to_string());
+    }
+    let (origin, path) = split_url(base)?;
+    if link.starts_with('/') {
+        return Some(format!("{origin}{link}"));
+    }
+    let dir = &path[..path.rfind('/').map_or(0, |i| i + 1)];
+    let dir = if dir.is_empty() { "/" } else { dir };
+    Some(format!("{origin}{dir}{link}"))
+}
+
+pub fn llms_links(text: &str, base: &str) -> Vec<String> {
+    let origin = split_url(base).map(|(o, _)| o);
+    let mut out: Vec<String> = Vec::new();
+    let mut rest = text;
+    while let Some(i) = rest.find("](") {
+        rest = &rest[i + 2..];
+        let Some(end) = rest.find(')') else { break };
+        let target = rest[..end].split_whitespace().next().unwrap_or_default();
+        if let Some(url) = resolve(base, target)
+            && split_url(&url).map(|(o, _)| o) == origin
+            && !out.contains(&url)
+        {
+            out.push(url);
+        }
+    }
+    out
+}
+
+fn url_parts(url: &str) -> (&str, &str) {
+    let url = url.split(['?', '#']).next().unwrap_or(url);
+    split_url(url).unwrap_or(("", url))
+}
+
+pub fn page_path(url: &str, index: &str) -> String {
+    let (origin, path) = url_parts(url);
+    let (index_origin, index_path) = url_parts(index);
+    let dir = &index_path[..index_path.rfind('/').map_or(0, |i| i + 1)];
+    let path = match path.strip_prefix(dir) {
+        Some(rest) if origin == index_origin && !dir.is_empty() => rest,
+        _ => path,
+    };
+    let path = path.trim_matches('/');
+    let path = [".md", ".mdx", ".html", ".htm", ".txt"]
+        .iter()
+        .find_map(|ext| path.strip_suffix(ext))
+        .unwrap_or(path);
+    let path = path.strip_suffix("/index").unwrap_or(path);
+    if path.is_empty() { "index".into() } else { path.to_string() }
+}
+
+const HOST_PREFIXES: &[&str] = &["www", "docs", "doc", "developer", "developers", "api"];
+
+pub fn name_from_url(url: &str) -> String {
+    let host = split_url(url).map_or(url, |(o, _)| &o[o.find("://").map_or(0, |i| i + 3)..]);
+    let host = host.split(':').next().unwrap_or(host).to_lowercase();
+    let mut labels: Vec<&str> = host.split('.').collect();
+    while labels.len() > 1 && HOST_PREFIXES.contains(&labels[0]) {
+        labels.remove(0);
+    }
+    if labels.len() > 1 && labels.last().is_some_and(|l| l.chars().all(|c| c.is_ascii_alphabetic())) {
+        labels.pop();
+    }
+    labels.join("-")
+}
+
+pub fn page_from_url(docset: &DocsetId, url: &str, index: &str, body: &str) -> Result<Page> {
+    let path = page_path(url, index);
+    let is_html = url.split(['?', '#']).next().is_some_and(|u| u.ends_with(".html") || u.ends_with(".htm"))
+        || body.trim_start().starts_with('<');
+    if is_html {
+        Ok(dq_ingest_devdocs::html_page(docset, &path, body)?)
+    } else {
+        Ok(markdown_page(docset, &path, body))
+    }
+}
+
+pub fn index_title(text: &str) -> Option<String> {
+    headings(text).into_iter().find(|h| h.level == 1).map(|h| h.text)
 }

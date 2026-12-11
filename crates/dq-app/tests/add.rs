@@ -73,3 +73,43 @@ async fn update_reads_local_folders_again() {
     let text = app.read(&DocsetId::new("notes"), "guide/setup").unwrap().unwrap();
     assert!(text.contains("cargo install"), "{text}");
 }
+
+#[tokio::test]
+async fn add_url_follows_the_links_of_llms_txt() {
+    let server = dq_testkit::DevDocsServer::start();
+    let data = tempfile::tempdir().unwrap();
+    let app = App::open(data.path()).unwrap();
+    let url = format!("{}/llms/llms.txt", server.url);
+    let report = app.add_url(&url, None).await.unwrap();
+    assert_eq!(report.docset.name, "Acme");
+    assert_eq!(report.docset.id, DocsetId::new("acme"));
+    assert_eq!(report.docset.source.as_deref(), Some(url.as_str()));
+    assert_eq!(report.stats.pages, 2);
+    assert!(!server.paths().iter().any(|p| p.contains("changelog")), "{:?}", server.paths());
+
+    let id = &report.docset.id;
+    let res = app.search("connection", std::slice::from_ref(id), 5).await.unwrap();
+    assert_eq!(res.chunks[0].path, "api/client#connect");
+    let text = app.read(id, "quickstart").unwrap().unwrap();
+    assert!(text.contains("acme init"), "{text}");
+}
+
+#[tokio::test]
+async fn add_url_splits_llms_full_txt_into_pages() {
+    let server = dq_testkit::DevDocsServer::start();
+    let data = tempfile::tempdir().unwrap();
+    let app = App::open(data.path()).unwrap();
+    let url = format!("{}/llms/llms-full.txt", server.url);
+    let report = app.add_url(&url, Some("acme")).await.unwrap();
+    assert_eq!(report.stats.pages, 2);
+    let text = app.read(&DocsetId::new("acme"), "client#connect").unwrap().unwrap();
+    assert!(text.contains("Opens a connection."), "{text}");
+}
+
+#[tokio::test]
+async fn add_url_without_pages_is_an_error() {
+    let server = dq_testkit::DevDocsServer::start();
+    let data = tempfile::tempdir().unwrap();
+    let app = App::open(data.path()).unwrap();
+    assert!(app.add_url(&format!("{}/llms/nope.txt", server.url), Some("x")).await.is_err());
+}

@@ -39,7 +39,7 @@ fn help_describes_every_command() {
     for line in [
         "Offline docs search for you and your AI",
         "install  Download and install docsets from DevDocs",
-        "add      Add your own docs: a folder with Markdown or HTML files",
+        "add      Add your own docs: a folder with Markdown or HTML files, or an llms.txt URL",
         "catalog  Search the DevDocs catalog of docsets",
         "update   Update installed docsets from DevDocs",
         "import   Import a DevDocs docset from a directory with index.json and db.json",
@@ -321,4 +321,16 @@ fn search_json_without_results_prints_empty_lists_and_exits_with_code_1() {
     let v: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
     assert_eq!(v["symbols"], serde_json::json!([]));
     assert_eq!(v["sections"], serde_json::json!([]));
+}
+
+#[test]
+fn add_an_llms_txt_url() {
+    let server = dq_testkit::DevDocsServer::start();
+    let data = tempfile::tempdir().unwrap();
+    let dq = env!("CARGO_BIN_EXE_dq");
+    let url = format!("{}/llms/llms.txt", server.url);
+    let out = run_with(dq, data.path(), &server, &["add", &url, "--name", "acme"]);
+    assert!(out.contains("Added Acme (acme)") && out.contains("2 pages"), "{out}");
+    let out = run_with(dq, data.path(), &server, &["read", "acme/api/client#connect"]);
+    assert!(out.contains("Opens a connection."), "{out}");
 }

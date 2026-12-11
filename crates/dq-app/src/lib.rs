@@ -61,6 +61,7 @@ pub enum Progress {
     Parse,
     Index { chunks: usize },
     Embed { done: usize, total: usize },
+    Pages { done: usize, total: usize },
 }
 
 type Sink = Arc<dyn Fn(Progress) + Send + Sync>;
@@ -465,12 +466,83 @@ impl App {
         self.index_source(&docset).await
     }
 
+    pub async fn add_url(&self, url: &str, name: Option<&str>) -> Result<InstallReport> {
+        let id = match name {
+            Some(n) => DocsetId::new(checked_name(n)?),
+            None if is_llms_index(url) => {
+                let title = dq_ingest_files::index_title(&fetch(url.to_string()).await?);
+                DocsetId::new(name_from(&title.unwrap_or_else(|| dq_ingest_files::name_from_url(url))))
+            }
+            None => DocsetId::new(name_from(&dq_ingest_files::name_from_url(url))),
+        };
+        if self.installed()?.contains(&id) && self.meta(&id)?.docset.source.is_none() {
+            anyhow::bail!("docset `{id}` is installed from DevDocs. Give another name with --name");
+        }
+        let docset = Docset {
+            name: name.unwrap_or(id.as_str()).to_string(),
+            id,
+            source: Some(url.to_string()),
+            ..Default::default()
+        };
+        self.index_source(&docset).await
+    }
+
     async fn index_source(&self, docset: &Docset) -> Result<InstallReport> {
-        let dir = Path::new(docset.source.as_deref().unwrap_or_default());
-        self.report(Progress::Parse);
-        let docs = dq_ingest_files::load_dir(&docset.id, dir)?;
-        let stats = self.store(docset, 0, &docs.entries, &docs.pages).await?;
-        Ok(InstallReport { docset: docset.clone(), stats })
+        let source = docset.source.as_deref().unwrap_or_default();
+        let mut docset = docset.clone();
+        let docs = if source.starts_with("http://") || source.starts_with("https://") {
+            self.fetch_docs(&mut docset, source).await?
+        } else {
+            self.report(Progress::Parse);
+            dq_ingest_files::load_dir(&docset.id, Path::new(source))?
+        };
+        let stats = self.store(&docset, 0, &docs.entries, &docs.pages).await?;
+        Ok(InstallReport { docset, stats })
+    }
+
+    async fn fetch_docs(&self, docset: &mut Docset, url: &str) -> Result<dq_ingest_files::Docs> {
+        let text = fetch(url.to_string()).await?;
+        if !is_llms_index(url) {
+            self.report(Progress::Parse);
+            let pages = dq_ingest_files::split_full(&docset.id, &text);
+            if pages.is_empty() {
+                anyhow::bail!("no docs in {url}");
+            }
+            return Ok(dq_ingest_files::Docs::from_pages(pages));
+        }
+        if docset.name == docset.id.as_str()
+            && let Some(title) = dq_ingest_files::index_title(&text)
+        {
+            docset.name = title;
+        }
+        let links = dq_ingest_files::llms_links(&text, url);
+        let total = links.len();
+        let mut bodies: Vec<Option<String>> = vec![None; total];
+        let mut done = 0;
+        self.report(Progress::Pages { done, total });
+        for batch in (0..total).collect::<Vec<_>>().chunks(PARALLEL_PAGES) {
+            let mut set = tokio::task::JoinSet::new();
+            for &i in batch {
+                let link = links[i].clone();
+                set.spawn(async move { (i, fetch(link).await.ok()) });
+            }
+            while let Some(joined) = set.join_next().await {
+                let (i, body) = joined?;
+                bodies[i] = body;
+                done += 1;
+                self.report(Progress::Pages { done, total });
+            }
+        }
+        let mut pages = Vec::new();
+        for (link, body) in links.iter().zip(bodies) {
+            if let Some(body) = body {
+                pages.push(dq_ingest_files::page_from_url(&docset.id, link, url, &body)?);
+            }
+        }
+        if pages.is_empty() {
+            anyhow::bail!("no pages could be downloaded from the links in {url}");
+        }
+        Ok(dq_ingest_files::Docs::from_pages(pages))
     }
 
     async fn store(
@@ -760,6 +832,12 @@ impl App {
         }
         Ok(report)
     }
+}
+
+const PARALLEL_PAGES: usize = 8;
+
+fn is_llms_index(url: &str) -> bool {
+    url.split(['?', '#']).next().is_some_and(|u| u.ends_with("/llms.txt"))
 }
 
 fn name_char(c: char) -> bool {

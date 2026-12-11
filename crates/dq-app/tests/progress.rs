@@ -23,6 +23,7 @@ fn kinds(log: &Mutex<Vec<Progress>>) -> Vec<&'static str> {
             Progress::Parse => "parse",
             Progress::Index { .. } => "index",
             Progress::Embed { .. } => "embed",
+            Progress::Pages { .. } => "pages",
         };
         if out.last() != Some(&k) {
             out.push(k);
