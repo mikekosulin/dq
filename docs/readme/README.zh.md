@@ -179,7 +179,7 @@ dq 使用 [model2vec](https://github.com/MinishLab/model2vec) 和 `minishlab/pot
 
 ## 状态
 
-**早期版本（0.1）**。dq 已经可以使用，但还很年轻。命令和文件格式可能会在版本之间发生变化。详见[更新日志](../../CHANGELOG.md)。
+**早期版本（0.2）**。dq 已经可以使用，但还很年轻。命令和文件格式可能会在版本之间发生变化。详见[更新日志](../../CHANGELOG.md)。
 
 dq 的数据存放在 `~/.local/share/dq`。如需使用其他目录，请设置 `--data` 或 `DQ_DATA`。
 

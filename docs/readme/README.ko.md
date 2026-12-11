@@ -179,7 +179,7 @@ dq는 [model2vec](https://github.com/MinishLab/model2vec)와 `minishlab/potion-r
 
 ## 상태
 
-**초기 버전(0.1).** dq는 동작하지만 아직 초기 단계입니다. 명령과 파일 형식은 버전마다 바뀔 수 있습니다. [변경 내역](../../CHANGELOG.md)을 참고하세요.
+**초기 버전(0.2).** dq는 동작하지만 아직 초기 단계입니다. 명령과 파일 형식은 버전마다 바뀔 수 있습니다. [변경 내역](../../CHANGELOG.md)을 참고하세요.
 
 dq는 데이터를 `~/.local/share/dq`에 저장합니다. 다른 디렉터리를 쓰려면 `--data` 또는 `DQ_DATA`를 설정하세요.
 

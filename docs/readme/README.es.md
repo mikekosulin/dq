@@ -179,7 +179,7 @@ dq usa [model2vec](https://github.com/MinishLab/model2vec) con el modelo `minish
 
 ## Estado
 
-**Versión temprana (0.1).** dq funciona, pero es joven. Los comandos y los formatos de archivo pueden cambiar entre versiones. Consulta el [registro de cambios](../../CHANGELOG.md).
+**Versión temprana (0.2).** dq funciona, pero es joven. Los comandos y los formatos de archivo pueden cambiar entre versiones. Consulta el [registro de cambios](../../CHANGELOG.md).
 
 dq guarda sus datos en `~/.local/share/dq`. Para usar otro directorio, indícalo con `--data` o `DQ_DATA`.
 

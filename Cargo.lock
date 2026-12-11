@@ -799,7 +799,7 @@ checksum = "117240f60069e65410b3ae1bb213295bd828f707b5bec6596a1afc8793ce0cbc"
 
 [[package]]
 name = "dq-app"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "dq-core",
@@ -818,7 +818,7 @@ dependencies = [
 
 [[package]]
 name = "dq-cli"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "clap",
@@ -838,7 +838,7 @@ dependencies = [
 
 [[package]]
 name = "dq-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "blake3",
  "serde",
@@ -846,7 +846,7 @@ dependencies = [
 
 [[package]]
 name = "dq-embed"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "model2vec-rs",
@@ -855,7 +855,7 @@ dependencies = [
 
 [[package]]
 name = "dq-ingest-devdocs"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "dq-core",
  "htmd",
@@ -866,7 +866,7 @@ dependencies = [
 
 [[package]]
 name = "dq-ingest-files"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "dq-core",
@@ -876,7 +876,7 @@ dependencies = [
 
 [[package]]
 name = "dq-mcp"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "dq-app",
@@ -892,7 +892,7 @@ dependencies = [
 
 [[package]]
 name = "dq-search"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "async-trait",
  "dq-core",
@@ -903,7 +903,7 @@ dependencies = [
 
 [[package]]
 name = "dq-search-tantivy"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "async-trait",
  "dq-core",
@@ -915,7 +915,7 @@ dependencies = [
 
 [[package]]
 name = "dq-testkit"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "dq-embed",
@@ -923,7 +923,7 @@ dependencies = [
 
 [[package]]
 name = "dq-tui"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "dq-app",

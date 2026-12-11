@@ -179,7 +179,7 @@ dq utilise [model2vec](https://github.com/MinishLab/model2vec) avec le modèle `
 
 ## Statut
 
-**Première version (0.1).** dq fonctionne, mais il est jeune. Les commandes et les formats de fichiers peuvent changer d'une version à l'autre. Voir le [changelog](../../CHANGELOG.md).
+**Première version (0.2).** dq fonctionne, mais il est jeune. Les commandes et les formats de fichiers peuvent changer d'une version à l'autre. Voir le [changelog](../../CHANGELOG.md).
 
 dq stocke ses données dans `~/.local/share/dq`. Pour utiliser un autre répertoire, passez `--data` ou définissez `DQ_DATA`.
 
