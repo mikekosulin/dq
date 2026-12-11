@@ -12,6 +12,8 @@ use std::process::ExitCode;
 struct Cli {
     #[arg(long, global = true, env = "DQ_DATA", help = "Data directory [default: ~/.local/share/dq]")]
     data: Option<PathBuf>,
+    #[arg(long, global = true, help = "Print JSON (search, read, list, catalog)")]
+    json: bool,
     #[command(subcommand)]
     cmd: Option<Cmd>,
 }
@@ -97,6 +99,11 @@ fn model_spec(name: Option<&str>) -> Result<dq_embed::ModelSpec> {
     }
     let names: Vec<_> = known.iter().map(|m| m.repo.as_str()).collect();
     anyhow::bail!("unknown model `{name}`. Use one of: {}, or <repo>@<revision>", names.join(", "))
+}
+
+fn print_json(value: &impl serde::Serialize) -> Result<()> {
+    println!("{}", serde_json::to_string_pretty(value)?);
+    Ok(())
 }
 
 fn size(bytes: u64) -> String {
@@ -186,7 +193,25 @@ pub async fn run() -> Result<ExitCode> {
         Cmd::Catalog { query, refresh } => {
             let catalog = app.catalog(&remote(), refresh).await?;
             let installed = app.installed()?;
-            for item in catalog.search(query.as_deref().unwrap_or(""), usize::MAX) {
+            let items = catalog.search(query.as_deref().unwrap_or(""), usize::MAX);
+            if cli.json {
+                let rows: Vec<_> = items
+                    .iter()
+                    .map(|item| {
+                        let d = item.to_docset();
+                        serde_json::json!({
+                            "slug": item.slug,
+                            "name": d.name,
+                            "release": d.release,
+                            "size": item.db_size,
+                            "installed": installed.iter().any(|i| i.as_str() == item.slug),
+                        })
+                    })
+                    .collect();
+                print_json(&rows)?;
+                return Ok(ExitCode::SUCCESS);
+            }
+            for item in items {
                 let mark = if installed.iter().any(|d| d.as_str() == item.slug) { '*' } else { ' ' };
                 println!(
                     "{mark} {:<24} {:<36} {:>9}",
@@ -197,6 +222,7 @@ pub async fn run() -> Result<ExitCode> {
             }
         }
         Cmd::Mcp => dq_mcp::serve_stdio(app, remote()).await?,
+        Cmd::List if cli.json => print_json(&app.docsets()?)?,
         Cmd::List => {
             for d in app.docsets()? {
                 println!("{:<24} {}", d.id, d.title());
@@ -212,6 +238,10 @@ pub async fn run() -> Result<ExitCode> {
             if res.is_empty() {
                 eprintln!("dq: no results for `{query}`. Run `dq list` to see installed docsets.");
                 return Ok(ExitCode::FAILURE);
+            }
+            if cli.json {
+                print_json(&res.to_json(SECTION_CHARS))?;
+                return Ok(ExitCode::SUCCESS);
             }
             if text {
                 print!("{}", res.to_markdown(SECTION_CHARS));
@@ -234,10 +264,16 @@ pub async fn run() -> Result<ExitCode> {
             let Some((docset, path)) = target.split_once('/') else {
                 anyhow::bail!("give a path from `dq search`, e.g. rust/std/vec/struct.vec#method.push");
             };
-            let Some(text) = app.read(&DocsetId::new(docset), path)? else {
+            let id = DocsetId::new(docset);
+            let Some(text) = app.read(&id, path)? else {
                 anyhow::bail!("no page `{path}` in docset `{docset}`. Run `dq search` to find a path");
             };
-            println!("{}", text.trim_end());
+            if cli.json {
+                let title = app.page(&id, path)?.map(|p| p.title).unwrap_or_default();
+                print_json(&serde_json::json!({ "path": target, "title": title, "markdown": text }))?;
+            } else {
+                println!("{}", text.trim_end());
+            }
         }
     }
     Ok(ExitCode::SUCCESS)

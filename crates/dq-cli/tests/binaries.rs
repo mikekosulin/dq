@@ -231,3 +231,46 @@ fn search_without_results_exits_with_code_1() {
         .unwrap();
     assert_eq!(out.status.code(), Some(1));
 }
+
+fn json(data: &std::path::Path, args: &[&str]) -> serde_json::Value {
+    let out = run(env!("CARGO_BIN_EXE_dq"), data, args);
+    serde_json::from_str(&out).unwrap_or_else(|e| panic!("{e}: {out}"))
+}
+
+#[test]
+fn search_json_has_symbols_sections_and_sources() {
+    let data = imported();
+    let v = json(data.path(), &["search", "push", "--json"]);
+    assert_eq!(v["symbols"][0]["name"], "Vec::push");
+    assert_eq!(v["symbols"][0]["path"], "demo/vec#method.push");
+    assert_eq!(v["sections"][0]["path"], "demo/vec#method.push");
+    assert_eq!(v["sections"][0]["headings"], serde_json::json!(["Vec", "push"]));
+    assert!(v["sections"][0]["text"].as_str().unwrap().contains("Appends an element"));
+    assert_eq!(v["docsets"][0]["id"], "demo");
+}
+
+#[test]
+fn read_and_list_json() {
+    let data = imported();
+    let v = json(data.path(), &["read", "demo/vec#method.push", "--json"]);
+    assert_eq!(v["path"], "demo/vec#method.push");
+    assert_eq!(v["title"], "Vec");
+    assert!(v["markdown"].as_str().unwrap().contains("Appends an element"));
+    let v = json(data.path(), &["--json", "list"]);
+    assert_eq!(v[0]["id"], "demo");
+}
+
+#[test]
+fn catalog_json_marks_installed_docsets() {
+    let server = dq_testkit::DevDocsServer::start();
+    let data = tempfile::tempdir().unwrap();
+    let dq = env!("CARGO_BIN_EXE_dq");
+    run_with(dq, data.path(), &server, &["install", "react"]);
+    let out = run_with(dq, data.path(), &server, &["catalog", "react", "--json"]);
+    let v: serde_json::Value = serde_json::from_str(&out).unwrap();
+    assert_eq!(v[0]["slug"], "react");
+    assert_eq!(v[0]["installed"], true);
+    assert_eq!(v[0]["release"], "19.3");
+    assert_eq!(v[1]["slug"], "react~18");
+    assert_eq!(v[1]["installed"], false);
+}

@@ -151,6 +151,35 @@ impl SearchResults {
     }
 }
 
+impl SearchResults {
+    pub fn to_json(&self, section_chars: usize) -> serde_json::Value {
+        let symbols: Vec<_> = self
+            .symbols
+            .iter()
+            .map(|e| {
+                serde_json::json!({
+                    "name": e.name,
+                    "kind": e.kind,
+                    "path": format!("{}/{}", e.docset, e.path),
+                })
+            })
+            .collect();
+        let sections: Vec<_> = self
+            .chunks
+            .iter()
+            .map(|h| {
+                serde_json::json!({
+                    "path": format!("{}/{}", h.docset, h.path),
+                    "headings": h.headings,
+                    "score": h.score,
+                    "text": cut(&h.text, section_chars),
+                })
+            })
+            .collect();
+        serde_json::json!({ "docsets": self.sources, "symbols": symbols, "sections": sections })
+    }
+}
+
 fn cut(text: &str, max: usize) -> &str {
     match text.char_indices().nth(max) {
         Some((i, _)) => &text[..i],

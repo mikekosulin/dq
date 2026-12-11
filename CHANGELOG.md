@@ -8,6 +8,7 @@ Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor ve
 
 - `dq read <docset/path>` prints a page as Markdown. With `#anchor`, it prints only that section.
 - `dq search --text` prints the text of each section, the same as the MCP tool `search_docs`.
+- `--json` for `dq search`, `dq read`, `dq list` and `dq catalog`.
 - `dq search --text` and `search_docs` start with the docsets and versions that the results come from.
 
 ### Changed

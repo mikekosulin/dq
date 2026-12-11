@@ -84,6 +84,12 @@ dq read rust/std/vec/struct.vec#method.push
 
 Add `--text` to `dq search` to print the text of each section as Markdown. This is the same output that MCP gives. If nothing matches, `dq search` exits with code 1. Agents and scripts can use `dq search --text` and `dq read` without MCP.
 
+Add `--json` to `search`, `read`, `list` or `catalog` to get JSON:
+
+```bash
+dq search push --json | jq -r '.symbols[].path'
+```
+
 Manage your docsets:
 
 ```bash
