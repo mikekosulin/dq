@@ -44,6 +44,26 @@ dq                       # abrir la interfaz de terminal
 
 Escribe `push`. Eso es todo.
 
+## Tu propia documentación
+
+Añade una carpeta con archivos Markdown (`.md`, `.mdx`) o HTML. Por ejemplo, la documentación de tu proyecto o de una biblioteca que DevDocs no tiene:
+
+```bash
+dq add ./docs --name myapp
+dq search myapp install
+```
+
+dq omite las carpetas ocultas, `node_modules` y `target`. Si no indicas `--name`, el docset toma el nombre de la carpeta. `dq update` vuelve a leer la carpeta. Tu documentación funciona como los demás docsets en la interfaz de terminal, en la shell y en MCP.
+
+Muchos sitios de documentación publican [`llms.txt`](https://llmstxt.org). Añade uno por su URL:
+
+```bash
+dq add https://docs.astral.sh/uv/llms.txt     # descarga las páginas que enlaza llms.txt
+dq add https://example.com/llms-full.txt      # un solo archivo: una página por cada título `#`
+```
+
+dq solo descarga los enlaces del mismo host que `llms.txt`. Después de la descarga, la documentación funciona sin red. `dq update` la vuelve a descargar.
+
 ## En la terminal
 
 `dq` sin argumentos abre la interfaz en la terminal. La primera vez ofrece la documentación del proyecto de la carpeta actual; `dq setup` vuelve a mostrar esa pantalla. Hay tres pestañas: **search**, **docsets** (instalar, actualizar y quitar, con progreso) y **settings** (diseño, índice, colores, ratón, teclas de Vim, búsqueda semántica).
@@ -76,16 +96,42 @@ Docs:
 
 La búsqueda de símbolos encuentra nombres exactos, prefijos, segmentos de ruta, subcadenas y coincidencias aproximadas (fuzzy). La búsqueda de texto completo ordena las secciones con BM25 ([tantivy](https://github.com/quickwit-oss/tantivy)).
 
+Lee un resultado. Una ruta con `#anchor` muestra solo esa sección. Una ruta sin él muestra la página completa:
+
+```bash
+dq read rust/std/vec/struct.vec#method.push
+```
+
+Añade `--text` a `dq search` para mostrar el texto de cada sección en Markdown. Es la misma salida que da MCP. Si no hay coincidencias, `dq search` sale con el código 1. Los agentes y los scripts pueden usar `dq search --text` y `dq read` sin MCP.
+
+Añade `--json` a `search`, `read`, `list` o `catalog` para obtener JSON:
+
+```bash
+dq search push --json | jq -r '.symbols[].path'
+```
+
 Gestiona tus docsets:
 
 ```bash
 dq catalog react      # buscar docsets en el catálogo de DevDocs
 dq install react~18   # instalar una versión concreta
+dq install --project  # instalar la documentación del proyecto de esta carpeta, en las versiones que usa
 dq list               # mostrar los docsets instalados
 dq update             # actualizar los docsets desactualizados
+dq add ./docs         # añadir tu propia documentación desde una carpeta o una URL de llms.txt
 ```
 
 Ejecuta `dq --help` para ver todos los comandos.
+
+## Con tu agente de IA (CLI)
+
+Un agente con acceso a la shell puede usar dq directamente. `dq skill` muestra una skill para agentes. La skill le enseña los comandos al agente. Instálala para Claude Code:
+
+```bash
+mkdir -p ~/.claude/skills/dq && dq skill > ~/.claude/skills/dq/SKILL.md
+```
+
+Para otros agentes, pon el mismo archivo donde el agente lee las skills, o añádelo a `AGENTS.md`.
 
 ## Con tu agente de IA (MCP)
 
@@ -106,7 +152,7 @@ El agente obtiene estas herramientas:
 | Herramienta | Qué hace |
 |---|---|
 | `search_docs` | Busca símbolos y secciones. Devuelve el texto de cada sección. |
-| `get_page` | Devuelve una página completa en Markdown. |
+| `get_page` | Devuelve una sección en Markdown, o la página completa si la ruta no tiene `#anchor`. |
 | `list_docsets` | Lista los docsets instalados. |
 | `find_docsets` | Busca docsets en el catálogo de DevDocs. |
 | `install_docset` | Instala un docset de DevDocs. |

@@ -115,7 +115,7 @@ Manage your docsets:
 ```bash
 dq catalog react      # find docsets in the DevDocs catalog
 dq install react~18   # install a specific version
-dq install --project  # install the docs for the project in this folder, in its versions
+dq install --project  # install the docs for the project in this folder, in the versions it uses
 dq list               # show installed docsets
 dq update             # update docsets that are out of date
 dq add ./docs         # add your own docs from a folder or an llms.txt URL

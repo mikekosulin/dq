@@ -44,6 +44,26 @@ dq                       # TUI を開く
 
 `push` と入力してみてください。それだけです。
 
+## 自分のドキュメント
+
+Markdown（`.md`、`.mdx`）または HTML のファイルがあるフォルダーを追加できます。たとえば、自分のプロジェクトのドキュメントや、DevDocs にないライブラリのドキュメントです。
+
+```bash
+dq add ./docs --name myapp
+dq search myapp install
+```
+
+dq は隠しフォルダー、`node_modules`、`target` をスキップします。`--name` を指定しないと、ドキュメントセットの名前はフォルダー名になります。`dq update` はフォルダーをもう一度読み込みます。自分のドキュメントは、ターミナル UI、シェル、MCP で、他のドキュメントセットと同じように使えます。
+
+多くのドキュメントサイトは [`llms.txt`](https://llmstxt.org) を公開しています。URL で追加できます。
+
+```bash
+dq add https://docs.astral.sh/uv/llms.txt     # llms.txt がリンクしているページをダウンロード
+dq add https://example.com/llms-full.txt      # 1 つのファイル：`#` 見出しごとに 1 ページ
+```
+
+dq は `llms.txt` と同じホストにあるリンクだけをダウンロードします。ダウンロード後は、ネットワークなしでドキュメントを使えます。`dq update` はドキュメントをもう一度ダウンロードします。
+
 ## ターミナルで使う
 
 引数なしで `dq` を実行すると、ターミナル UI が開きます。初回起動時には、現在のフォルダーのプロジェクトに合うドキュメントを提案します。`dq setup` でこの画面をもう一度開けます。タブは 3 つです：**search**、**docsets**（進捗付きでインストール・更新・削除）、**settings**（レイアウト、目次、色、マウス、Vim キー、セマンティック検索）。
@@ -76,16 +96,42 @@ Docs:
 
 シンボル検索は、完全一致、前方一致、パスの一部、部分文字列、あいまい一致で探します。全文検索は BM25（[tantivy](https://github.com/quickwit-oss/tantivy)）でセクションをランク付けします。
 
+結果を読むには `dq read` を使います。パスに `#anchor` があれば、そのセクションだけを出力します。なければ、ページ全体を出力します。
+
+```bash
+dq read rust/std/vec/struct.vec#method.push
+```
+
+`dq search` に `--text` を付けると、各セクションのテキストを Markdown で出力します。これは MCP と同じ出力です。一致するものがない場合、`dq search` は終了コード 1 で終了します。エージェントやスクリプトは、MCP なしで `dq search --text` と `dq read` を使えます。
+
+`search`、`read`、`list`、`catalog` に `--json` を付けると、JSON で出力します。
+
+```bash
+dq search push --json | jq -r '.symbols[].path'
+```
+
 ドキュメントセットの管理：
 
 ```bash
 dq catalog react      # DevDocs のカタログからドキュメントセットを探す
 dq install react~18   # 特定のバージョンをインストール
+dq install --project  # このフォルダーのプロジェクトが使うバージョンのドキュメントをインストール
 dq list               # インストール済みのドキュメントセットを表示
 dq update             # 古くなったドキュメントセットを更新
+dq add ./docs         # フォルダーまたは llms.txt の URL から自分のドキュメントを追加
 ```
 
 すべてのコマンドは `dq --help` で確認できます。
+
+## AI エージェントと使う（CLI）
+
+シェルを使えるエージェントは、dq を直接使えます。`dq skill` は、エージェントにコマンドを教えるエージェントスキルを出力します。Claude Code にインストールするには：
+
+```bash
+mkdir -p ~/.claude/skills/dq && dq skill > ~/.claude/skills/dq/SKILL.md
+```
+
+その他のエージェントでは、同じファイルをエージェントがスキルを読み込む場所に置くか、`AGENTS.md` に追加してください。
 
 ## AI エージェントと使う（MCP）
 
@@ -106,7 +152,7 @@ claude mcp add dq -- dq mcp
 | ツール | 機能 |
 |---|---|
 | `search_docs` | シンボルとセクションを探します。各セクションのテキストを返します。 |
-| `get_page` | ページ全体を Markdown で返します。 |
+| `get_page` | 1 つのセクションを Markdown で返します。パスに `#anchor` がない場合は、ページ全体を返します。 |
 | `list_docsets` | インストール済みのドキュメントセットを一覧表示します。 |
 | `find_docsets` | DevDocs のカタログからドキュメントセットを探します。 |
 | `install_docset` | DevDocs からドキュメントセットをインストールします。 |

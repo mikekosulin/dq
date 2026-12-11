@@ -44,6 +44,26 @@ dq                       # 터미널 UI 열기
 
 `push`를 입력하세요. 그게 전부입니다.
 
+## 내 문서
+
+Markdown(`.md`, `.mdx`)이나 HTML 파일이 있는 폴더를 추가하세요. 예를 들어 내 프로젝트의 문서나 DevDocs에 없는 라이브러리의 문서를 추가할 수 있습니다.
+
+```bash
+dq add ./docs --name myapp
+dq search myapp install
+```
+
+dq는 숨김 폴더, `node_modules`, `target`을 건너뜁니다. `--name`을 지정하지 않으면 문서 세트 이름은 폴더 이름이 됩니다. `dq update`는 폴더를 다시 읽습니다. 내 문서는 터미널 UI, 셸, MCP에서 다른 문서 세트와 똑같이 동작합니다.
+
+많은 문서 사이트가 [`llms.txt`](https://llmstxt.org)를 공개합니다. URL로 추가하세요.
+
+```bash
+dq add https://docs.astral.sh/uv/llms.txt     # llms.txt가 링크하는 페이지 내려받기
+dq add https://example.com/llms-full.txt      # 파일 하나: `#` 제목마다 페이지 하나
+```
+
+dq는 `llms.txt`와 같은 호스트에 있는 링크만 내려받습니다. 내려받은 뒤에는 네트워크 없이 문서를 쓸 수 있습니다. `dq update`는 문서를 다시 내려받습니다.
+
 ## 터미널에서
 
 인수 없이 `dq`를 실행하면 터미널 UI가 열립니다. 처음 실행하면 현재 폴더의 프로젝트에 맞는 문서를 추천합니다. `dq setup`으로 이 화면을 다시 열 수 있습니다. 탭은 세 개입니다: **search**, **docsets**(진행 상황과 함께 설치·업데이트·삭제), **settings**(레이아웃, 목차, 색, 마우스, Vim 키, 시맨틱 검색).
@@ -76,16 +96,42 @@ Docs:
 
 심볼 검색은 정확한 이름, 접두사, 경로 세그먼트, 부분 문자열, 퍼지 매칭으로 찾습니다. 전문 검색은 BM25([tantivy](https://github.com/quickwit-oss/tantivy))로 섹션 순위를 매깁니다.
 
+결과를 읽으세요. 경로에 `#anchor`가 있으면 그 섹션만 출력합니다. 없으면 페이지 전체를 출력합니다.
+
+```bash
+dq read rust/std/vec/struct.vec#method.push
+```
+
+`dq search`에 `--text`를 붙이면 각 섹션의 텍스트를 Markdown으로 출력합니다. 이 출력은 MCP의 출력과 같습니다. 일치하는 결과가 없으면 `dq search`는 종료 코드 1로 끝납니다. 에이전트와 스크립트는 MCP 없이 `dq search --text`와 `dq read`를 쓸 수 있습니다.
+
+`search`, `read`, `list`, `catalog`에 `--json`을 붙이면 JSON으로 출력합니다.
+
+```bash
+dq search push --json | jq -r '.symbols[].path'
+```
+
 문서 세트 관리:
 
 ```bash
 dq catalog react      # DevDocs 카탈로그에서 문서 세트 찾기
 dq install react~18   # 특정 버전 설치
+dq install --project  # 이 폴더의 프로젝트가 쓰는 버전의 문서 설치
 dq list               # 설치된 문서 세트 보기
 dq update             # 오래된 문서 세트 업데이트
+dq add ./docs         # 폴더나 llms.txt URL에서 내 문서 추가
 ```
 
 모든 명령은 `dq --help`로 확인하세요.
+
+## AI 에이전트와 함께 (CLI)
+
+셸을 쓸 수 있는 에이전트는 dq를 바로 사용할 수 있습니다. `dq skill`은 에이전트에게 명령을 알려 주는 에이전트 스킬을 출력합니다. Claude Code에 설치하려면:
+
+```bash
+mkdir -p ~/.claude/skills/dq && dq skill > ~/.claude/skills/dq/SKILL.md
+```
+
+다른 에이전트에서는 같은 파일을 에이전트가 스킬을 읽는 위치에 두거나 `AGENTS.md`에 추가하세요.
 
 ## AI 에이전트와 함께 (MCP)
 
@@ -106,7 +152,7 @@ claude mcp add dq -- dq mcp
 | 도구 | 기능 |
 |---|---|
 | `search_docs` | 심볼과 섹션을 찾습니다. 각 섹션의 텍스트를 반환합니다. |
-| `get_page` | 페이지 전체를 Markdown으로 반환합니다. |
+| `get_page` | 섹션 하나를 Markdown으로 반환합니다. 경로에 `#anchor`가 없으면 페이지 전체를 반환합니다. |
 | `list_docsets` | 설치된 문서 세트 목록을 보여 줍니다. |
 | `find_docsets` | DevDocs 카탈로그에서 문서 세트를 찾습니다. |
 | `install_docset` | DevDocs에서 문서 세트를 설치합니다. |

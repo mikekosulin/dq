@@ -44,6 +44,26 @@ dq                       # 打开终端界面
 
 输入 `push`。就这么简单。
 
+## 你自己的文档
+
+添加一个包含 Markdown（`.md`、`.mdx`）或 HTML 文件的文件夹。例如，你项目的文档，或 DevDocs 没有收录的库的文档：
+
+```bash
+dq add ./docs --name myapp
+dq search myapp install
+```
+
+dq 会跳过隐藏文件夹、`node_modules` 和 `target`。如果不指定 `--name`，文档集会使用文件夹的名称。`dq update` 会重新读取该文件夹。在终端界面、shell 和 MCP 中，你的文档和其他文档集用法相同。
+
+很多文档网站会发布 [`llms.txt`](https://llmstxt.org)。用它的 URL 添加：
+
+```bash
+dq add https://docs.astral.sh/uv/llms.txt     # 下载 llms.txt 链接到的页面
+dq add https://example.com/llms-full.txt      # 单个文件：每个 `#` 标题生成一个页面
+```
+
+dq 只下载与 `llms.txt` 在同一主机上的链接。下载后，这些文档无需联网即可使用。`dq update` 会重新下载它们。
+
 ## 在终端中使用
 
 不带参数运行 `dq` 会打开终端界面。首次启动时，它会推荐当前文件夹中项目所需的文档；`dq setup` 可以再次打开这个界面。界面有三个标签页：**search**、**docsets**（安装、更新、删除，并显示进度）和 **settings**（布局、目录、颜色、鼠标、Vim 按键、语义搜索）。
@@ -76,16 +96,42 @@ Docs:
 
 符号搜索支持精确名称、前缀、路径片段、子串和模糊匹配。全文搜索使用 BM25（[tantivy](https://github.com/quickwit-oss/tantivy)）对章节排序。
 
+阅读一个结果。带 `#anchor` 的路径只输出该章节。不带 `#anchor` 的路径输出完整页面：
+
+```bash
+dq read rust/std/vec/struct.vec#method.push
+```
+
+给 `dq search` 加上 `--text`，它会以 Markdown 格式输出每个章节的文本。这与 MCP 返回的输出相同。如果没有匹配结果，`dq search` 以退出码 1 退出。智能体和脚本可以不通过 MCP，直接使用 `dq search --text` 和 `dq read`。
+
+给 `search`、`read`、`list` 或 `catalog` 加上 `--json`，可以得到 JSON 输出：
+
+```bash
+dq search push --json | jq -r '.symbols[].path'
+```
+
 管理文档集：
 
 ```bash
 dq catalog react      # 在 DevDocs 目录中查找文档集
 dq install react~18   # 安装指定版本
+dq install --project  # 安装当前文件夹中项目所需的文档，版本与项目一致
 dq list               # 列出已安装的文档集
 dq update             # 更新已过期的文档集
+dq add ./docs         # 从文件夹或 llms.txt URL 添加你自己的文档
 ```
 
 运行 `dq --help` 查看所有命令。
+
+## 配合 AI 智能体使用（CLI）
+
+能使用 shell 的智能体可以直接使用 dq。`dq skill` 会输出一个智能体技能（skill），教智能体使用 dq 的命令。为 Claude Code 安装它：
+
+```bash
+mkdir -p ~/.claude/skills/dq && dq skill > ~/.claude/skills/dq/SKILL.md
+```
+
+其他智能体请把同一个文件放到该智能体读取技能的位置，或者把它添加到 `AGENTS.md` 中。
 
 ## 配合 AI 智能体使用（MCP）
 
@@ -106,7 +152,7 @@ claude mcp add dq -- dq mcp
 | 工具 | 作用 |
 |---|---|
 | `search_docs` | 查找符号和章节。返回每个章节的文本。 |
-| `get_page` | 以 Markdown 格式返回完整页面。 |
+| `get_page` | 以 Markdown 格式返回一个章节。如果路径不带 `#anchor`，则返回完整页面。 |
 | `list_docsets` | 列出已安装的文档集。 |
 | `find_docsets` | 在 DevDocs 目录中查找文档集。 |
 | `install_docset` | 从 DevDocs 安装文档集。 |
