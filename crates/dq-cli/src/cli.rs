@@ -60,6 +60,8 @@ enum Cmd {
         #[arg(short, long, help = "Print the text of each section as Markdown")]
         text: bool,
     },
+    #[command(about = "Print an agent skill (SKILL.md) that teaches an agent to use dq")]
+    Skill,
     #[command(about = "Print a page or one section as Markdown")]
     Read {
         #[arg(help = "Path from a search result, e.g. rust/std/vec/struct.vec#method.push")]
@@ -124,8 +126,13 @@ pub async fn run() -> Result<ExitCode> {
             return Ok(ExitCode::SUCCESS);
         }
     };
+    if let Cmd::Skill = cmd {
+        print!("{}", include_str!("skill.md"));
+        return Ok(ExitCode::SUCCESS);
+    }
     let app = App::open(&data)?;
     match cmd {
+        Cmd::Skill => unreachable!(),
         Cmd::Tui => dq_tui::run(app, remote(), false).await?,
         Cmd::Setup => dq_tui::run(app, remote(), true).await?,
         Cmd::Import { slug, dir } => {

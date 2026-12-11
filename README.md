@@ -101,6 +101,16 @@ dq update             # update docsets that are out of date
 
 Run `dq --help` for all commands.
 
+## With your AI agent (CLI)
+
+An agent with a shell can use dq directly. `dq skill` prints an agent skill that teaches the agent the commands. Install it for Claude Code:
+
+```bash
+mkdir -p ~/.claude/skills/dq && dq skill > ~/.claude/skills/dq/SKILL.md
+```
+
+For other agents, put the same file where the agent reads skills, or add it to `AGENTS.md`.
+
 ## With your AI agent (MCP)
 
 `dq mcp` starts an MCP server on stdio. Add it to Claude Code:

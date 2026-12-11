@@ -45,6 +45,7 @@ fn help_describes_every_command() {
         "list     Show the installed docsets",
         "search   Search symbols and docs text",
         "read     Print a page or one section as Markdown",
+        "skill    Print an agent skill (SKILL.md) that teaches an agent to use dq",
         "mcp      Run the MCP server on stdin/stdout for AI agents",
         "tui      Open the terminal interface (default in a terminal)",
     ] {
@@ -273,4 +274,14 @@ fn catalog_json_marks_installed_docsets() {
     assert_eq!(v[0]["release"], "19.3");
     assert_eq!(v[1]["slug"], "react~18");
     assert_eq!(v[1]["installed"], false);
+}
+
+#[test]
+fn skill_prints_an_agent_skill_that_uses_the_cli() {
+    let data = tempfile::tempdir().unwrap();
+    let out = run(env!("CARGO_BIN_EXE_dq"), data.path(), &["skill"]);
+    assert!(out.starts_with("---\nname: dq\ndescription: "), "{out}");
+    for cmd in ["dq search", "--text", "dq read", "dq list", "dq install", "--json"] {
+        assert!(out.contains(cmd), "missing {cmd:?} in:\n{out}");
+    }
 }
