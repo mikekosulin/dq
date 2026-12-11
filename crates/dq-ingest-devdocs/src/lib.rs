@@ -145,7 +145,10 @@ pub fn parse_db(docset: &DocsetId, json: &str) -> Result<Vec<Page>> {
 pub fn html_page(docset: &DocsetId, path: &str, html: &str) -> Result<Page> {
     let converted = htmd::convert(fence_pre(&mark_ids(html)))
         .map_err(|e| Error::Html { path: path.to_string(), message: e.to_string() })?;
-    let (markdown, anchors) = extract_anchors(&converted);
+    let (markdown, mut anchors) = extract_anchors(&converted);
+    for (_, at) in anchors.iter_mut() {
+        *at = onto_heading(&markdown, *at);
+    }
     let title = markdown
         .lines()
         .find_map(|l| l.strip_prefix("# "))
@@ -291,6 +294,17 @@ fn mark_ids(html: &str) -> String {
     }
     out.push_str(rest);
     out
+}
+
+fn onto_heading(md: &str, at: usize) -> usize {
+    let rest = &md[at..];
+    let gap = rest.len() - rest.trim_start().len();
+    if !rest[..gap].contains('\n') && at > 0 && !md[..at].ends_with('\n') {
+        return at;
+    }
+    let line = &rest[gap..];
+    let level = line.bytes().take_while(|&b| b == b'#').count();
+    if (1..=6).contains(&level) && line[level..].starts_with([' ', '\t']) { at + gap + level + 1 } else { at }
 }
 
 fn extract_anchors(md: &str) -> (String, Vec<(String, usize)>) {

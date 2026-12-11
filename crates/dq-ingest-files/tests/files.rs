@@ -95,3 +95,10 @@ fn url_helpers() {
     assert_eq!(name_from_url("https://www.react.dev/llms-full.txt"), "react");
     assert_eq!(name_from_url("http://127.0.0.1:8080/llms.txt"), "127-0-0-1");
 }
+
+#[test]
+fn llms_links_skip_images_and_archives() {
+    let text = "# Acme\n\n![logo](/logo.png)\n- [Spec](/spec.pdf)\n- [Zip](/a.zip)\n- [Guide](/guide.md)\n";
+    let links = dq_ingest_files::llms_links(text, "https://acme.dev/llms.txt");
+    assert_eq!(links, ["https://acme.dev/guide.md"]);
+}

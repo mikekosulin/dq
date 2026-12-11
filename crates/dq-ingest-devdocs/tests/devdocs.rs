@@ -232,3 +232,16 @@ fn heading_trails_are_plain_text() {
     let chunks = chunk_page(&page);
     assert_eq!(chunks[0].headings, ["class Hash", "Public Methods *new*"]);
 }
+
+#[test]
+fn an_id_on_a_wrapper_moves_to_the_heading_inside_it() {
+    let html = r#"<h1>Manual</h1><p>Intro.</p><section id="select"> <h3> <code>select(f)</code> </h3> <p>Keeps some inputs.</p></section><section id="other"><h3>other</h3><p>More.</p></section><div id="note"><p>Not a heading.</p></div>"#;
+    let db = serde_json::json!({ "index": html }).to_string();
+    let page = parse_db(&demo(), &db).unwrap().remove(0);
+    let select = page.section("select").unwrap();
+    assert!(select.starts_with("### "), "{select}");
+    assert!(select.contains("Keeps some inputs.") && !select.contains("More."), "{select}");
+    let paths: Vec<_> = chunk_page(&page).into_iter().map(|c| c.path).collect();
+    assert_eq!(paths, ["index", "index#select", "index#other"]);
+    assert!(page.section("note").unwrap().contains("Not a heading."));
+}

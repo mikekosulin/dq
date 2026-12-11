@@ -213,6 +213,15 @@ fn resolve(base: &str, link: &str) -> Option<String> {
     Some(format!("{origin}{dir}{link}"))
 }
 
+const ASSETS: &[&str] = &[
+    ".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp", ".ico", ".pdf", ".zip", ".gz", ".tgz", ".mp4", ".mp3",
+];
+
+fn is_asset(url: &str) -> bool {
+    let path = url_parts(url).1.to_lowercase();
+    ASSETS.iter().any(|ext| path.ends_with(ext))
+}
+
 pub fn llms_links(text: &str, base: &str) -> Vec<String> {
     let origin = split_url(base).map(|(o, _)| o);
     let mut out: Vec<String> = Vec::new();
@@ -223,6 +232,7 @@ pub fn llms_links(text: &str, base: &str) -> Vec<String> {
         let target = rest[..end].split_whitespace().next().unwrap_or_default();
         if let Some(url) = resolve(base, target)
             && split_url(&url).map(|(o, _)| o) == origin
+            && !is_asset(&url)
             && !out.contains(&url)
         {
             out.push(url);
