@@ -136,3 +136,49 @@ async fn docset_filter_accepts_a_name_without_version() {
     assert_eq!(res.symbols[0].name, "Vec::push");
     assert!(!res.chunks.is_empty());
 }
+
+async fn demo() -> (tempfile::TempDir, App) {
+    let data = tempfile::tempdir().unwrap();
+    let app = App::open(data.path()).unwrap();
+    app.import_devdocs_dir("demo", &fixture()).await.unwrap();
+    (data, app)
+}
+
+#[tokio::test]
+async fn read_with_anchor_returns_only_that_section_under_the_page_title() {
+    let (_data, app) = demo().await;
+    let text = app.read(&DocsetId::new("demo"), "vec#method.push").unwrap().unwrap();
+    assert!(text.starts_with("# Vec\n"), "{text}");
+    assert!(text.contains("## push") && text.contains("Appends an element"), "{text}");
+    assert!(!text.contains("A contiguous growable array type"), "{text}");
+    assert!(!text.contains("Removes the last element"), "{text}");
+}
+
+#[tokio::test]
+async fn read_section_keeps_its_subsections() {
+    let (_data, app) = demo().await;
+    let text = app.read(&DocsetId::new("demo"), "vec#method.pop").unwrap().unwrap();
+    assert!(text.contains("Removes the last element") && text.contains("Never panics"), "{text}");
+    assert!(!text.contains("Appends an element"), "{text}");
+}
+
+#[tokio::test]
+async fn read_without_or_with_unknown_anchor_returns_the_full_page() {
+    let (_data, app) = demo().await;
+    for path in ["vec", "vec#nope"] {
+        let text = app.read(&DocsetId::new("demo"), path).unwrap().unwrap();
+        assert!(text.contains("A contiguous growable array type"), "{path}: {text}");
+        assert!(text.contains("Appends an element") && text.contains("Never panics"), "{path}: {text}");
+    }
+    assert_eq!(app.read(&DocsetId::new("demo"), "nope").unwrap(), None);
+}
+
+#[tokio::test]
+async fn search_results_render_as_markdown_with_section_text() {
+    let (_data, app) = demo().await;
+    let res = app.search("push", &[], 5).await.unwrap();
+    let md = res.to_markdown(30);
+    assert!(md.contains("- Vec::push (Methods): demo/vec#method.push"), "{md}");
+    assert!(md.contains("### demo/vec › Vec › push"), "{md}");
+    assert!(md.contains("Appends an element") && !md.contains("Appends an element to the back"), "{md}");
+}

@@ -76,6 +76,14 @@ Docs:
 
 Symbol search finds exact names, prefixes, path segments, substrings and fuzzy matches. Full-text search ranks sections with BM25 ([tantivy](https://github.com/quickwit-oss/tantivy)).
 
+Read a result. A path with `#anchor` prints only that section. A path without it prints the full page:
+
+```bash
+dq read rust/std/vec/struct.vec#method.push
+```
+
+Add `--text` to `dq search` to print the text of each section as Markdown. This is the same output that MCP gives. If nothing matches, `dq search` exits with code 1. Agents and scripts can use `dq search --text` and `dq read` without MCP.
+
 Manage your docsets:
 
 ```bash
@@ -106,7 +114,7 @@ The agent gets these tools:
 | Tool | What it does |
 |---|---|
 | `search_docs` | Finds symbols and sections. Returns the text of each section. |
-| `get_page` | Returns a full page as Markdown. |
+| `get_page` | Returns one section as Markdown, or the full page if the path has no `#anchor`. |
 | `list_docsets` | Lists the installed docsets. |
 | `find_docsets` | Finds docsets in the DevDocs catalog. |
 | `install_docset` | Installs a docset from DevDocs. |

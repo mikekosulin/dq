@@ -13,6 +13,8 @@ use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
+pub const SECTION_CHARS: usize = 2000;
+
 #[derive(Debug, Clone)]
 pub struct Remote {
     pub catalog_url: String,
@@ -117,6 +119,38 @@ pub struct ImportStats {
 pub struct SearchResults {
     pub symbols: Vec<Entry>,
     pub chunks: Vec<Hit>,
+}
+
+impl SearchResults {
+    pub fn is_empty(&self) -> bool {
+        self.symbols.is_empty() && self.chunks.is_empty()
+    }
+
+    pub fn to_markdown(&self, section_chars: usize) -> String {
+        let mut out = String::new();
+        if !self.symbols.is_empty() {
+            out.push_str("## Symbols\n");
+            for e in &self.symbols {
+                out.push_str(&format!("- {} ({}): {}/{}\n", e.name, e.kind, e.docset, e.path));
+            }
+        }
+        if !self.chunks.is_empty() {
+            out.push_str("\n## Sections\n");
+            for h in &self.chunks {
+                out.push_str(&format!("\n### {}/{} › {}\n\n", h.docset, h.path, h.headings.join(" › ")));
+                out.push_str(cut(&h.text, section_chars));
+                out.push('\n');
+            }
+        }
+        out
+    }
+}
+
+fn cut(text: &str, max: usize) -> &str {
+    match text.char_indices().nth(max) {
+        Some((i, _)) => &text[..i],
+        None => text,
+    }
 }
 
 impl App {
@@ -502,6 +536,16 @@ impl App {
             .with_context(|| format!("reading {}", file.display()))?;
         let path = path.split('#').next().unwrap_or(path);
         Ok(pages.remove(path))
+    }
+
+    pub fn read(&self, docset: &DocsetId, path: &str) -> Result<Option<String>> {
+        let Some(page) = self.page(docset, path)? else { return Ok(None) };
+        let section = path.split_once('#').and_then(|(_, anchor)| page.section(anchor));
+        Ok(Some(match section {
+            Some(text) if text.starts_with("# ") => text.to_string(),
+            Some(text) => format!("# {}\n\n{text}", page.title),
+            None => page.markdown,
+        }))
     }
 
     pub async fn catalog(&self, remote: &Remote, refresh: bool) -> Result<Catalog> {

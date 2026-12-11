@@ -1,4 +1,4 @@
-use dq_app::{App, Remote};
+use dq_app::{App, Remote, SECTION_CHARS};
 use dq_core::DocsetId;
 use rmcp::handler::server::router::tool::ToolRouter;
 use rmcp::handler::server::wrapper::Parameters;
@@ -8,12 +8,11 @@ use serde::Deserialize;
 use std::fmt::Write;
 use std::sync::Arc;
 
-const SECTION_CHARS: usize = 2000;
 const DEFAULT_LIMIT: usize = 8;
 
 const INSTRUCTIONS: &str = "dq searches offline documentation (DevDocs docsets) on this computer. \
 Call search_docs before you use an API that you are not sure about. \
-Use get_page to read a full page from a search result. \
+Use get_page with a path from a search result to read that section; drop the `#anchor` for the full page. \
 Use list_docsets to see which docsets are installed. \
 If a needed docset is missing, find it with find_docsets and install it with install_docset.";
 
@@ -63,13 +62,6 @@ fn internal(e: anyhow::Error) -> ErrorData {
     ErrorData::internal_error(format!("{e:#}"), None)
 }
 
-fn cut(text: &str, max: usize) -> &str {
-    match text.char_indices().nth(max) {
-        Some((i, _)) => &text[..i],
-        None => text,
-    }
-}
-
 #[tool_router]
 impl DqServer {
     pub fn new(app: Arc<App>, remote: Remote) -> Self {
@@ -85,34 +77,19 @@ then the best matching sections with their text.")]
         let docsets: Vec<DocsetId> = args.docsets.into_iter().map(DocsetId::new).collect();
         let limit = args.limit.unwrap_or(DEFAULT_LIMIT).clamp(1, 50);
         let res = self.app.search(&args.query, &docsets, limit).await.map_err(internal)?;
-        if res.symbols.is_empty() && res.chunks.is_empty() {
+        if res.is_empty() {
             let msg = format!("No results for `{}`. Use list_docsets to see installed docsets.", args.query);
             return Ok(CallToolResult::success(vec![ContentBlock::text(msg)]));
         }
-        let mut out = String::new();
-        if !res.symbols.is_empty() {
-            out.push_str("## Symbols\n");
-            for e in &res.symbols {
-                let _ = writeln!(out, "- {} ({}): {}/{}", e.name, e.kind, e.docset, e.path);
-            }
-        }
-        if !res.chunks.is_empty() {
-            out.push_str("\n## Sections\n");
-            for h in &res.chunks {
-                let _ = writeln!(out, "\n### {}/{} › {}\n", h.docset, h.path, h.headings.join(" › "));
-                out.push_str(cut(&h.text, SECTION_CHARS));
-                out.push('\n');
-            }
-        }
+        let out = res.to_markdown(SECTION_CHARS);
         Ok(CallToolResult::success(vec![ContentBlock::text(out)]))
     }
 
-    #[tool(
-        description = "Read a full documentation page as Markdown. Take docset and path from search_docs."
-    )]
+    #[tool(description = "Read documentation as Markdown. Take docset and path from search_docs. \
+A path with `#anchor` returns only that section; without it, the full page.")]
     async fn get_page(&self, Parameters(args): Parameters<PageArgs>) -> Result<CallToolResult, ErrorData> {
-        match self.app.page(&DocsetId::new(&args.docset), &args.path).map_err(internal)? {
-            Some(page) => Ok(CallToolResult::success(vec![ContentBlock::text(page.markdown)])),
+        match self.app.read(&DocsetId::new(&args.docset), &args.path).map_err(internal)? {
+            Some(text) => Ok(CallToolResult::success(vec![ContentBlock::text(text)])),
             None => Ok(CallToolResult::error(vec![ContentBlock::text(format!(
                 "No page `{}` in docset `{}`. Use search_docs to find a path, or `dq list` for docsets.",
                 args.path, args.docset

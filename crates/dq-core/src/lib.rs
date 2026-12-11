@@ -60,6 +60,26 @@ impl Page {
     pub fn anchor(&self, id: &str) -> Option<usize> {
         self.anchors.iter().find(|(a, _)| a == id).map(|(_, o)| *o)
     }
+
+    pub fn section(&self, id: &str) -> Option<&str> {
+        let md = self.markdown.as_str();
+        let start = md[..self.anchor(id)?.min(md.len())].rfind('\n').map_or(0, |i| i + 1);
+        let level = heading_level(&md[start..]).unwrap_or(usize::MAX);
+        let mut pos = start + md[start..].find('\n').map_or(md.len() - start, |i| i + 1);
+        let mut fence = false;
+        while pos < md.len() {
+            let rest = &md[pos..];
+            let line = rest.split('\n').next().unwrap_or(rest);
+            let trimmed = line.trim_start();
+            if trimmed.starts_with("```") || trimmed.starts_with("~~~") {
+                fence = !fence;
+            } else if !fence && heading_level(line).is_some_and(|l| l <= level.min(6)) {
+                break;
+            }
+            pos += (line.len() + 1).min(rest.len());
+        }
+        Some(md[start..pos].trim_end())
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
@@ -86,6 +106,11 @@ pub struct Chunk {
     pub path: String,
     pub headings: Vec<String>,
     pub text: String,
+}
+
+fn heading_level(line: &str) -> Option<usize> {
+    let level = line.bytes().take_while(|&b| b == b'#').count();
+    ((1..=6).contains(&level) && line[level..].starts_with(' ')).then_some(level)
 }
 
 pub fn normalize_text(text: &str) -> String {

@@ -44,6 +44,7 @@ fn help_describes_every_command() {
         "import   Import a DevDocs docset from a directory with index.json and db.json",
         "list     Show the installed docsets",
         "search   Search symbols and docs text",
+        "read     Print a page or one section as Markdown",
         "mcp      Run the MCP server on stdin/stdout for AI agents",
         "tui      Open the terminal interface (default in a terminal)",
     ] {
@@ -178,4 +179,55 @@ fn install_and_update_report_progress_on_stderr() {
     assert!(err.contains("Downloading the DevDocs catalog"), "{err}");
     assert!(err.contains("demo: converting pages"), "{err}");
     assert!(!err.contains("react:"), "{err}");
+}
+
+fn imported() -> tempfile::TempDir {
+    let data = tempfile::tempdir().unwrap();
+    run(env!("CARGO_BIN_EXE_dq"), data.path(), &["import", "demo", fixture().to_str().unwrap()]);
+    data
+}
+
+#[test]
+fn read_prints_a_section_or_a_page_from_a_search_result_path() {
+    let data = imported();
+    let dq = env!("CARGO_BIN_EXE_dq");
+    let section = run(dq, data.path(), &["read", "demo/vec#method.push"]);
+    assert!(section.contains("Appends an element") && !section.contains("Removes the last"), "{section}");
+    let page = run(dq, data.path(), &["read", "demo/vec"]);
+    assert!(page.contains("Appends an element") && page.contains("Removes the last"), "{page}");
+}
+
+#[test]
+fn read_unknown_page_fails_with_a_hint() {
+    let data = imported();
+    for target in ["demo/nope", "nope"] {
+        let out = Command::new(env!("CARGO_BIN_EXE_dq"))
+            .env("DQ_DATA", data.path())
+            .args(["read", target])
+            .output()
+            .unwrap();
+        assert!(!out.status.success(), "{target}");
+        assert!(out.stdout.is_empty(), "{target}");
+        let err = String::from_utf8(out.stderr).unwrap();
+        assert!(err.contains("dq search"), "{target}: {err}");
+    }
+}
+
+#[test]
+fn search_text_prints_section_text_like_mcp() {
+    let data = imported();
+    let out = run(env!("CARGO_BIN_EXE_dq"), data.path(), &["search", "push", "--text"]);
+    assert!(out.contains("demo/vec#method.push"), "{out}");
+    assert!(out.contains("Appends an element to the back of a collection."), "{out}");
+}
+
+#[test]
+fn search_without_results_exits_with_code_1() {
+    let data = imported();
+    let out = Command::new(env!("CARGO_BIN_EXE_dq"))
+        .env("DQ_DATA", data.path())
+        .args(["search", "zzzqqqxxx"])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(1));
 }

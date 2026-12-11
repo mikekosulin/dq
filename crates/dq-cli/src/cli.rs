@@ -1,10 +1,11 @@
 use crate::progress::Status;
 use anyhow::{Context, Result};
 use clap::{CommandFactory, Parser, Subcommand};
-use dq_app::{App, Remote};
+use dq_app::{App, Remote, SECTION_CHARS};
 use dq_core::DocsetId;
 use std::io::IsTerminal;
 use std::path::PathBuf;
+use std::process::ExitCode;
 
 #[derive(Parser)]
 #[command(name = "dq", version, about = "Offline docs search for you and your AI")]
@@ -54,6 +55,13 @@ enum Cmd {
         docsets: Vec<String>,
         #[arg(short, long, default_value_t = 10, help = "Maximum number of results per group")]
         limit: usize,
+        #[arg(short, long, help = "Print the text of each section as Markdown")]
+        text: bool,
+    },
+    #[command(about = "Print a page or one section as Markdown")]
+    Read {
+        #[arg(help = "Path from a search result, e.g. rust/std/vec/struct.vec#method.push")]
+        target: String,
     },
 }
 
@@ -95,7 +103,7 @@ fn size(bytes: u64) -> String {
     format!("{:.1} MB", bytes as f64 / 1_000_000.0)
 }
 
-pub async fn run() -> Result<()> {
+pub async fn run() -> Result<ExitCode> {
     let cli = Cli::parse();
     let data = match cli.data {
         Some(d) => d,
@@ -106,7 +114,7 @@ pub async fn run() -> Result<()> {
         None if std::io::stdout().is_terminal() => Cmd::Tui,
         None => {
             Cli::command().print_help()?;
-            return Ok(());
+            return Ok(ExitCode::SUCCESS);
         }
     };
     let app = App::open(&data)?;
@@ -194,13 +202,21 @@ pub async fn run() -> Result<()> {
                 println!("{:<24} {}", d.id, d.title());
             }
         }
-        Cmd::Search { query, docsets, limit } => {
+        Cmd::Search { query, docsets, limit, text } => {
             let old: Vec<String> = app.outdated()?.iter().map(|d| d.to_string()).collect();
             if !old.is_empty() {
                 eprintln!("dq: {} use an old data format. Run: dq update", old.join(", "));
             }
             let docsets: Vec<_> = docsets.into_iter().map(DocsetId::new).collect();
             let res = app.search(&query, &docsets, limit).await?;
+            if res.is_empty() {
+                eprintln!("dq: no results for `{query}`. Run `dq list` to see installed docsets.");
+                return Ok(ExitCode::FAILURE);
+            }
+            if text {
+                print!("{}", res.to_markdown(SECTION_CHARS));
+                return Ok(ExitCode::SUCCESS);
+            }
             if !res.symbols.is_empty() {
                 println!("Symbols:");
                 for e in &res.symbols {
@@ -214,6 +230,15 @@ pub async fn run() -> Result<()> {
                 }
             }
         }
+        Cmd::Read { target } => {
+            let Some((docset, path)) = target.split_once('/') else {
+                anyhow::bail!("give a path from `dq search`, e.g. rust/std/vec/struct.vec#method.push");
+            };
+            let Some(text) = app.read(&DocsetId::new(docset), path)? else {
+                anyhow::bail!("no page `{path}` in docset `{docset}`. Run `dq search` to find a path");
+            };
+            println!("{}", text.trim_end());
+        }
     }
-    Ok(())
+    Ok(ExitCode::SUCCESS)
 }

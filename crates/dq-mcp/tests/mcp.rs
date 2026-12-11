@@ -66,9 +66,17 @@ async fn search_docs_filters_by_docset() {
 #[tokio::test]
 async fn get_page_returns_markdown() {
     let (_data, client) = connect().await;
-    let out = text(&call(&client, "get_page", json!({ "docset": "demo", "path": "vec#method.push" })).await);
+    let out = text(&call(&client, "get_page", json!({ "docset": "demo", "path": "vec" })).await);
     assert!(out.contains("# Vec"), "{out}");
     assert!(out.contains("Removes the last element"), "{out}");
+}
+
+#[tokio::test]
+async fn get_page_with_anchor_returns_only_that_section() {
+    let (_data, client) = connect().await;
+    let out = text(&call(&client, "get_page", json!({ "docset": "demo", "path": "vec#method.push" })).await);
+    assert!(out.contains("# Vec") && out.contains("Appends an element"), "{out}");
+    assert!(!out.contains("Removes the last element"), "{out}");
 }
 
 #[tokio::test]
