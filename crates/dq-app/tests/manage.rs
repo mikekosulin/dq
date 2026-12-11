@@ -60,6 +60,38 @@ fn suggestions_come_from_project_files_in_a_folder() {
     assert_eq!(dq_app::suggest(dir.path(), &catalog), ["python~3.13", "react"]);
 }
 
+fn suggest_for(files: &[(&str, &str)]) -> Vec<String> {
+    let catalog = dq_ingest_devdocs::Catalog::parse(
+        &std::fs::read_to_string(dq_testkit::fixtures().join("docs.json")).unwrap(),
+    )
+    .unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    for (name, text) in files {
+        std::fs::write(dir.path().join(name), text).unwrap();
+    }
+    dq_app::suggest(dir.path(), &catalog)
+}
+
+#[test]
+fn suggestions_pick_the_version_that_the_project_uses() {
+    assert_eq!(suggest_for(&[("package.json", r#"{"dependencies": {"react": "^18.2.0"}}"#)]), ["react~18"]);
+    assert_eq!(
+        suggest_for(&[("package.json", "{\n  \"devDependencies\": {\n    \"react\": \"19.1\"\n  }\n}")]),
+        ["react"]
+    );
+    assert_eq!(
+        suggest_for(&[("pyproject.toml", "[project]\nrequires-python = \">=3.12\"\n")]),
+        ["python~3.12"]
+    );
+    assert_eq!(suggest_for(&[(".python-version", "3.12.4\n")]), ["python~3.12"]);
+}
+
+#[test]
+fn suggestions_fall_back_to_the_newest_docs_for_unknown_versions() {
+    assert_eq!(suggest_for(&[("package.json", r#"{"dependencies": {"react": "^16"}}"#)]), ["react"]);
+    assert_eq!(suggest_for(&[("pyproject.toml", "[project]\nrequires-python = \">=3\"\n")]), ["python~3.13"]);
+}
+
 #[tokio::test]
 async fn progress_sink_can_be_set_on_a_shared_app() {
     let server = DevDocsServer::start();

@@ -11,6 +11,7 @@ Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor ve
 - `dq search` takes a query of several words without quotes: `dq search ruby hash`.
 - `dq read <docset/path>` prints a page as Markdown. With `#anchor`, it prints only that section.
 - `dq search --text` prints the text of each section, the same as the MCP tool `search_docs`.
+- `dq install --project` installs the docs for the project in the current folder. dq reads the versions from `package.json`, `pyproject.toml`, `.python-version`, `.nvmrc` and other project files, for example `react~18` for `"react": "^18.2.0"`. The first-run screen of the terminal UI suggests the same versions.
 - `dq skill` prints an agent skill (`SKILL.md`) that teaches an agent to use the dq commands.
 - `--json` for `dq search`, `dq read`, `dq list` and `dq catalog`.
 - `dq search --text` and `search_docs` start with the docsets and versions that the results come from.

@@ -35,6 +35,7 @@ dq read rust/std/vec/struct.vec#method.push
 dq list               # installed docsets
 dq catalog react      # docsets that you can install
 dq install react~18   # install a version (needs a network once)
+dq install --project  # install the docs for the project in this folder, in the versions it uses
 ```
 
 ## Rules

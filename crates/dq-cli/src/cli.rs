@@ -22,8 +22,16 @@ struct Cli {
 enum Cmd {
     #[command(about = "Download and install docsets from DevDocs")]
     Install {
-        #[arg(required = true, help = "Docset names, slugs or aliases, e.g. rust python~3.13 js")]
+        #[arg(
+            required_unless_present = "project",
+            help = "Docset names, slugs or aliases, e.g. rust python~3.13 js"
+        )]
         names: Vec<String>,
+        #[arg(
+            long,
+            help = "Also install the docs for the project in the current folder, in the versions it uses"
+        )]
+        project: bool,
     },
     #[command(about = "Add your own docs: a folder with Markdown or HTML files, or an llms.txt URL")]
     Add {
@@ -162,10 +170,23 @@ pub async fn run() -> Result<ExitCode> {
             let s = app.import_devdocs_dir(&slug, &dir).await?;
             println!("imported {slug}: {} entries, {} pages, {} chunks", s.entries, s.pages, s.chunks);
         }
-        Cmd::Install { names } => {
+        Cmd::Install { mut names, project } => {
             let remote = remote();
             let status = Status::new();
             let app = app.with_progress(status.sink());
+            if project {
+                let catalog = app.catalog(&remote, false).await.inspect_err(|_| status.finish())?;
+                let found = dq_app::suggest(&std::env::current_dir()?, &catalog);
+                if found.is_empty() {
+                    status.finish();
+                    eprintln!("dq: no known project files in this folder");
+                }
+                for slug in found {
+                    if !names.contains(&slug) {
+                        names.push(slug);
+                    }
+                }
+            }
             let total = names.len();
             for (n, name) in names.iter().enumerate() {
                 status.count(n + 1, total);

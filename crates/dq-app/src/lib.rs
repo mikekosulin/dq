@@ -875,6 +875,17 @@ const PROJECT_FILES: &[(&str, &[&str])] = &[
     ("mix.exs", &["elixir"]),
     ("pubspec.yaml", &["dart"]),
     ("Package.swift", &["swift"]),
+    (".python-version", &["python"]),
+    (".nvmrc", &["node"]),
+    (".node-version", &["node"]),
+];
+
+const VERSIONS: &[(&str, &str, &str)] = &[
+    ("pyproject.toml", "requires-python", "python"),
+    (".python-version", "", "python"),
+    ("package.json", "\"node\"", "node"),
+    (".nvmrc", "", "node"),
+    (".node-version", "", "node"),
 ];
 
 const PACKAGES: &[(&str, &str, &str)] = &[
@@ -895,22 +906,78 @@ const PACKAGES: &[(&str, &str, &str)] = &[
     ("requirements.txt", "pandas", "pandas"),
 ];
 
-pub fn suggest(dir: &Path, catalog: &Catalog) -> Vec<String> {
-    let mut names: Vec<&str> = Vec::new();
-    for (file, docs) in PROJECT_FILES {
-        if dir.join(file).exists() {
-            names.extend(*docs);
+fn version_numbers(text: &str) -> Option<Vec<u32>> {
+    let start = text.find(|c: char| c.is_ascii_digit())?;
+    let run = &text[start..];
+    let end = run.find(|c: char| !c.is_ascii_digit() && c != '.').unwrap_or(run.len());
+    run[..end].trim_end_matches('.').split('.').map(|p| p.parse().ok()).collect()
+}
+
+fn version_after(text: &str, needle: &str) -> Option<Vec<u32>> {
+    if needle.is_empty() {
+        return version_numbers(text.lines().next()?);
+    }
+    let lower = text.to_lowercase();
+    let at = lower.find(needle)? + needle.len();
+    let line = lower[at..].lines().next()?;
+    let line = &line[..line.find([',', '}']).unwrap_or(line.len())];
+    version_numbers(line)
+}
+
+fn pick<'a>(catalog: &'a Catalog, name: &str, want: Option<&[u32]>) -> Option<&'a DocsJsonItem> {
+    let candidates: Vec<&DocsJsonItem> =
+        catalog.items.iter().filter(|i| i.slug == name || i.base() == name).collect();
+    let fits = |i: &DocsJsonItem| -> Option<usize> {
+        let want = want?;
+        let (have, k) = match version_numbers(&i.version) {
+            Some(v) => {
+                let k = v.len();
+                (v, k)
+            }
+            None => (version_numbers(i.release.as_deref()?)?, 1),
+        };
+        (have.len() >= k && want.len() >= k && have[..k] == want[..k]).then_some(k)
+    };
+    let mut best: Option<(usize, &DocsJsonItem)> = None;
+    for item in &candidates {
+        if let Some(k) = fits(item)
+            && best.is_none_or(|(b, _)| k > b)
+        {
+            best = Some((k, item));
         }
     }
-    for (file, needle, doc) in PACKAGES {
-        if fs::read_to_string(dir.join(file)).is_ok_and(|t| t.to_lowercase().contains(needle)) {
-            names.push(doc);
+    best.map(|(_, i)| i).or_else(|| candidates.first().copied())
+}
+
+pub fn suggest(dir: &Path, catalog: &Catalog) -> Vec<String> {
+    let read = |file: &str| fs::read_to_string(dir.join(file)).ok();
+    let mut wanted: Vec<(&str, Option<Vec<u32>>)> = Vec::new();
+    let mut want =
+        |name: &'static str, version: Option<Vec<u32>>| match wanted.iter_mut().find(|(n, _)| *n == name) {
+            Some((_, v)) => {
+                if v.is_none() {
+                    *v = version;
+                }
+            }
+            None => wanted.push((name, version)),
+        };
+    for (file, docs) in PROJECT_FILES {
+        if dir.join(file).exists() {
+            for doc in *docs {
+                want(doc, None);
+            }
+        }
+    }
+    for (file, needle, doc) in PACKAGES.iter().chain(VERSIONS) {
+        if let Some(text) = read(file)
+            && (needle.is_empty() || text.to_lowercase().contains(needle))
+        {
+            want(doc, version_after(&text, needle));
         }
     }
     let mut out: Vec<String> = Vec::new();
-    for name in names {
-        let found = catalog.items.iter().find(|i| i.slug == name || i.base() == name);
-        if let Some(item) = found
+    for (name, version) in &wanted {
+        if let Some(item) = pick(catalog, name, version.as_deref())
             && !out.contains(&item.slug)
         {
             out.push(item.slug.clone());

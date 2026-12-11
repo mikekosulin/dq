@@ -334,3 +334,22 @@ fn add_an_llms_txt_url() {
     let out = run_with(dq, data.path(), &server, &["read", "acme/api/client#connect"]);
     assert!(out.contains("Opens a connection."), "{out}");
 }
+
+#[test]
+fn install_project_installs_the_docs_for_the_current_folder() {
+    let server = dq_testkit::DevDocsServer::start();
+    let data = tempfile::tempdir().unwrap();
+    let project = tempfile::tempdir().unwrap();
+    std::fs::write(project.path().join("package.json"), r#"{"dependencies": {"react": "^18.2.0"}}"#).unwrap();
+    let out = Command::new(env!("CARGO_BIN_EXE_dq"))
+        .current_dir(project.path())
+        .env("DQ_DATA", data.path())
+        .env("DQ_DEVDOCS_URL", &server.url)
+        .env("DQ_DEVDOCS_DOCS_URL", &server.url)
+        .args(["install", "--project"])
+        .output()
+        .unwrap();
+    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    let out = String::from_utf8(out.stdout).unwrap();
+    assert!(out.contains("Installed React 18.3.1 (react~18)"), "{out}");
+}
