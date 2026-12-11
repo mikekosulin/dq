@@ -7,7 +7,7 @@ use dq_search::symbols::SymbolIndex;
 use dq_search::{Hit, Query, SearchBackend};
 use dq_search_tantivy::TantivyBackend;
 use std::collections::BTreeMap;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
@@ -702,12 +702,27 @@ impl App {
 
     pub fn read(&self, docset: &DocsetId, path: &str) -> Result<Option<String>> {
         let Some(page) = self.page(docset, path)? else { return Ok(None) };
-        let section = path.split_once('#').and_then(|(_, anchor)| page.section(anchor));
+        let symbols = self.symbol_anchors(docset)?;
+        let section =
+            path.split_once('#').and_then(|(_, anchor)| page.section_until(anchor, |a| symbols.contains(a)));
         Ok(Some(match section {
             Some(text) if text.starts_with("# ") => text.to_string(),
             Some(text) => format!("# {}\n\n{text}", page.title),
             None => page.markdown,
         }))
+    }
+
+    fn symbol_anchors(&self, docset: &DocsetId) -> Result<HashSet<String>> {
+        let p = self.symbols_path(docset);
+        if !p.exists() {
+            return Ok(HashSet::new());
+        }
+        let entries: Vec<Entry> =
+            serde_json::from_slice(&fs::read(&p)?).with_context(|| format!("reading {}", p.display()))?;
+        Ok(entries
+            .into_iter()
+            .filter_map(|e| e.path.split_once('#').map(|(_, anchor)| anchor.to_string()))
+            .collect())
     }
 
     pub async fn catalog(&self, remote: &Remote, refresh: bool) -> Result<Catalog> {

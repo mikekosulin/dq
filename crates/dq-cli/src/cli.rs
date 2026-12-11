@@ -181,8 +181,11 @@ pub async fn run() -> Result<ExitCode> {
                     status.finish();
                     eprintln!("dq: no known project files in this folder");
                 }
+                let installed = app.installed()?;
                 for slug in found {
-                    if !names.contains(&slug) {
+                    if installed.iter().any(|d| d.as_str() == slug) {
+                        status.println(format!("{slug} is already installed"));
+                    } else if !names.contains(&slug) {
                         names.push(slug);
                     }
                 }

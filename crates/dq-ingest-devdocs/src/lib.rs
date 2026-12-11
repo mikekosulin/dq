@@ -296,11 +296,12 @@ fn mark_ids(html: &str) -> String {
 }
 
 fn onto_heading(md: &str, at: usize) -> usize {
-    let rest = &md[at..];
-    let gap = rest.len() - rest.trim_start().len();
-    if !rest[..gap].contains('\n') && at > 0 && !md[..at].ends_with('\n') {
+    let line_start = md[..at].rfind('\n').map_or(0, |i| i + 1);
+    if !md[line_start..at].trim().is_empty() {
         return at;
     }
+    let rest = &md[at..];
+    let gap = rest.len() - rest.trim_start().len();
     let line = &rest[gap..];
     let level = line.bytes().take_while(|&b| b == b'#').count();
     if (1..=6).contains(&level) && line[level..].starts_with([' ', '\t']) { at + gap + level + 1 } else { at }

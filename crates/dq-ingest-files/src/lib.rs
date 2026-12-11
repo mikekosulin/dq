@@ -60,15 +60,16 @@ fn split_front_matter(text: &str) -> (Option<String>, &str) {
     let Some(rest) = text.strip_prefix("---\n").or_else(|| text.strip_prefix("---\r\n")) else {
         return (None, text);
     };
-    let first = rest.lines().next().unwrap_or_default();
-    let key = first.split(':').next().unwrap_or_default();
-    if !first.contains(':')
-        || key.is_empty()
-        || !key.chars().all(|c| c.is_alphanumeric() || c == '_' || c == '-')
-    {
+    let Some(end) = rest.find("\n---") else { return (None, text) };
+    let is_key = |l: &str| {
+        let key = l.split(':').next().unwrap_or_default();
+        l.contains(':') && !key.is_empty() && key.chars().all(|c| c.is_alphanumeric() || c == '_' || c == '-')
+    };
+    let lines: Vec<&str> =
+        rest[..end].lines().filter(|l| !l.trim().is_empty() && !l.starts_with('#')).collect();
+    if lines.is_empty() || !lines.iter().all(|l| is_key(l) || l.starts_with([' ', '\t', '-'])) {
         return (None, text);
     }
-    let Some(end) = rest.find("\n---") else { return (None, text) };
     let body = rest[end + 4..].trim_start_matches(['\r', '\n']);
     let title = rest[..end].lines().find_map(|l| l.strip_prefix("title:")).map(|t| {
         let t = t.trim();
@@ -183,6 +184,7 @@ fn unique(seen: &mut HashSet<String>, base: String) -> String {
 }
 
 pub fn split_full(docset: &DocsetId, text: &str) -> Vec<Page> {
+    let text = text.strip_prefix('\u{feff}').unwrap_or(text);
     let tops: Vec<Heading> = headings(text).into_iter().filter(|h| h.level == 1).collect();
     let mut seen = HashSet::new();
     let mut pages = Vec::new();
@@ -278,8 +280,10 @@ fn url_parts(url: &str) -> (&str, &str) {
 }
 
 pub fn page_path(url: &str, index: &str) -> String {
-    let (origin, path) = url_parts(url);
-    let (index_origin, index_path) = url_parts(index);
+    let url = normalize(url).unwrap_or_else(|| url.to_string());
+    let index = normalize(index).unwrap_or_else(|| index.to_string());
+    let (origin, path) = url_parts(&url);
+    let (index_origin, index_path) = url_parts(&index);
     let dir = &index_path[..index_path.rfind('/').map_or(0, |i| i + 1)];
     let path = match path.strip_prefix(dir) {
         Some(rest) if origin == index_origin && !dir.is_empty() => rest,

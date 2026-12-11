@@ -182,3 +182,45 @@ async fn search_results_render_as_markdown_with_section_text() {
     assert!(md.contains("### demo/vec#method.push › Vec › push"), "{md}");
     assert!(md.contains("Appends an element") && !md.contains("Appends an element to the back"), "{md}");
 }
+
+#[tokio::test]
+async fn read_a_symbol_outside_headings_ends_at_the_next_symbol() {
+    let src = tempfile::tempdir().unwrap();
+    std::fs::write(
+        src.path().join("index.json"),
+        r#"{"entries":[{"name":"Addrinfo#afamily","path":"addrinfo#method-i-afamily","type":"M"},{"name":"Addrinfo#bind","path":"addrinfo#method-i-bind","type":"M"}],"types":[]}"#,
+    )
+    .unwrap();
+    let html = r#"<h1>Addrinfo</h1><div id="method-i-afamily"><p>afamily → integer</p><div><p>Returns the address family.</p><div id="method-i-afamily-source"><pre>def afamily; end</pre></div></div></div><div id="method-i-bind"><p>bind</p><p>Binds the socket.</p></div>"#;
+    std::fs::write(src.path().join("db.json"), serde_json::json!({ "addrinfo": html }).to_string()).unwrap();
+    let data = tempfile::tempdir().unwrap();
+    let app = App::open(data.path()).unwrap();
+    app.import_devdocs_dir("ruby", src.path()).await.unwrap();
+    let text = app.read(&DocsetId::new("ruby"), "addrinfo#method-i-afamily").unwrap().unwrap();
+    assert!(text.contains("Returns the address family.") && text.contains("def afamily"), "{text}");
+    assert!(!text.contains("Binds the socket."), "{text}");
+}
+
+#[tokio::test]
+async fn read_a_symbol_outside_headings_ends_at_a_symbol_of_another_page() {
+    let src = tempfile::tempdir().unwrap();
+    std::fs::write(
+        src.path().join("index.json"),
+        r#"{"entries":[{"name":"len()","path":"functions#len","type":"F"},{"name":"list","path":"stdtypes#list","type":"T"}],"types":[]}"#,
+    )
+    .unwrap();
+    let functions = r#"<h1>Built-in Functions</h1><dl><dt id="len">len(s)</dt><dd><p>Return the length.</p></dd></dl><dl><dt id="list">class list</dt><dd><p>Rather than being a function.</p></dd></dl>"#;
+    let stdtypes =
+        r#"<h1>Built-in Types</h1><dl><dt id="list">class list</dt><dd><p>Lists are mutable.</p></dd></dl>"#;
+    std::fs::write(
+        src.path().join("db.json"),
+        serde_json::json!({ "functions": functions, "stdtypes": stdtypes }).to_string(),
+    )
+    .unwrap();
+    let data = tempfile::tempdir().unwrap();
+    let app = App::open(data.path()).unwrap();
+    app.import_devdocs_dir("python", src.path()).await.unwrap();
+    let text = app.read(&DocsetId::new("python"), "functions#len").unwrap().unwrap();
+    assert!(text.contains("Return the length."), "{text}");
+    assert!(!text.contains("Rather than being a function."), "{text}");
+}

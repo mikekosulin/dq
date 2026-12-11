@@ -245,3 +245,13 @@ fn an_id_on_a_wrapper_moves_to_the_heading_inside_it() {
     assert_eq!(paths, ["index", "index#select", "index#other"]);
     assert!(page.section("note").unwrap().contains("Not a heading."));
 }
+
+#[test]
+fn an_id_at_the_end_of_a_paragraph_stays_there() {
+    let html = r#"<h1>P</h1><h2 id="a">A</h2><p>Some text<a id="fn1"></a></p><h2 id="b">B</h2><p>b</p>"#;
+    let db = serde_json::json!({ "p": html }).to_string();
+    let page = parse_db(&demo(), &db).unwrap().remove(0);
+    let paths: Vec<_> = chunk_page(&page).into_iter().map(|c| c.path).collect();
+    assert_eq!(paths, ["p#a", "p#b"]);
+    assert_ne!(page.anchor("fn1"), page.anchor("b"));
+}

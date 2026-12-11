@@ -146,3 +146,21 @@ fn llms_links_normalize_dot_segments_and_scheme_case() {
     let links = dq_ingest_files::llms_links(text, "https://acme.dev/docs/llms.txt");
     assert_eq!(links, ["https://acme.dev/docs/a.md", "https://acme.dev/x/c.md", "https://acme.dev/d.md"]);
 }
+
+#[test]
+fn page_paths_use_the_normalized_index_url() {
+    use dq_ingest_files::page_path;
+    assert_eq!(
+        page_path("https://acme.dev/docs/api/client.md", "https://Acme.dev/docs/./llms.txt"),
+        "api/client"
+    );
+}
+
+#[test]
+fn bom_in_llms_full_and_comments_in_front_matter() {
+    let pages = dq_ingest_files::split_full(&id(), "\u{feff}# Quick start\n\nA.\n");
+    assert_eq!(pages[0].path, "quick-start");
+    let page = markdown_page(&id(), "x", "---\n# comment\ntitle: Real\n---\nBody.\n");
+    assert_eq!(page.title, "Real");
+    assert_eq!(page.markdown.trim(), "Body.");
+}

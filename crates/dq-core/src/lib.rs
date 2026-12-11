@@ -64,6 +64,10 @@ impl Page {
     }
 
     pub fn section(&self, id: &str) -> Option<&str> {
+        self.section_until(id, |_| false)
+    }
+
+    pub fn section_until(&self, id: &str, stops: impl Fn(&str) -> bool) -> Option<&str> {
         let md = self.markdown.as_str();
         let at = self.anchor(id)?.min(md.len());
         let start = md[..at].rfind('\n').map_or(0, |i| i + 1);
@@ -74,8 +78,8 @@ impl Page {
             None => self
                 .anchors
                 .iter()
+                .filter(|(a, o)| *o >= first && *o <= md.len() && stops(a))
                 .map(|(_, o)| *o)
-                .filter(|&o| o >= first && o <= md.len())
                 .min()
                 .map_or(md.len(), |o| md[..o].rfind('\n').map_or(0, |i| i + 1)),
         };
@@ -223,13 +227,18 @@ mod tests {
     }
 
     #[test]
-    fn section_of_an_anchor_outside_headings_ends_at_the_next_anchor() {
-        let md = "## Functions\n\nlen(s)\n\nReturns the length.\n\nabs(x)\n\nReturns the absolute value.\n\n## Next\n";
-        let p = page(md, &[("len", "len(s)"), ("abs", "abs(x)")]);
-        let len = p.section("len").unwrap();
-        assert!(len.contains("Returns the length.") && !len.contains("abs(x)"), "{len}");
-        let abs = p.section("abs").unwrap();
+    fn section_of_an_anchor_outside_headings_ends_at_the_next_stop_anchor() {
+        let md = "## Functions\n\nlen(s)\n\nReturns the length.\n\nsource\n\nabs(x)\n\nReturns the absolute value.\n\n## Next\n";
+        let p = page(md, &[("len", "len(s)"), ("len-source", "source"), ("abs", "abs(x)")]);
+        let stops = |a: &str| a == "len" || a == "abs";
+        let len = p.section_until("len", stops).unwrap();
+        assert!(
+            len.contains("Returns the length.") && len.contains("source") && !len.contains("abs(x)"),
+            "{len}"
+        );
+        let abs = p.section_until("abs", stops).unwrap();
         assert!(abs.contains("absolute") && !abs.contains("## Next"), "{abs}");
+        assert!(p.section("len").unwrap().contains("abs(x)"));
     }
 
     #[test]
