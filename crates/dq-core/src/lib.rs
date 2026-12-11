@@ -48,7 +48,7 @@ pub struct Entry {
     pub kind: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Page {
     pub docset: DocsetId,
     pub path: String,
@@ -65,22 +65,62 @@ impl Page {
 
     pub fn section(&self, id: &str) -> Option<&str> {
         let md = self.markdown.as_str();
-        let start = md[..self.anchor(id)?.min(md.len())].rfind('\n').map_or(0, |i| i + 1);
-        let level = heading_level(&md[start..]).unwrap_or(usize::MAX);
-        let mut pos = start + md[start..].find('\n').map_or(md.len() - start, |i| i + 1);
-        let mut fence = false;
-        while pos < md.len() {
+        let at = self.anchor(id)?.min(md.len());
+        let start = md[..at].rfind('\n').map_or(0, |i| i + 1);
+        let first = md[start..].find('\n').map_or(md.len(), |i| start + i + 1);
+        let own = heading_level(&md[start..first]);
+        let stop = match own {
+            Some(_) => md.len(),
+            None => self
+                .anchors
+                .iter()
+                .map(|(_, o)| *o)
+                .filter(|&o| o >= first && o <= md.len())
+                .min()
+                .map_or(md.len(), |o| md[..o].rfind('\n').map_or(0, |i| i + 1)),
+        };
+        let level = own.unwrap_or(6);
+        let mut pos = first;
+        let mut fence: Option<Fence> = None;
+        while pos < stop {
             let rest = &md[pos..];
             let line = rest.split('\n').next().unwrap_or(rest);
-            let trimmed = line.trim_start();
-            if trimmed.starts_with("```") || trimmed.starts_with("~~~") {
-                fence = !fence;
-            } else if !fence && heading_level(line).is_some_and(|l| l <= level.min(6)) {
-                break;
+            match fence {
+                Some(f) => {
+                    if f.closes(line) {
+                        fence = None;
+                    }
+                }
+                None => {
+                    fence = Fence::open(line);
+                    if fence.is_none() && heading_level(line).is_some_and(|l| l <= level) {
+                        break;
+                    }
+                }
             }
             pos += (line.len() + 1).min(rest.len());
         }
-        Some(md[start..pos].trim_end())
+        Some(md[start..pos.min(stop).max(start)].trim_end())
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Fence {
+    mark: u8,
+    len: usize,
+}
+
+impl Fence {
+    pub fn open(line: &str) -> Option<Self> {
+        let t = line.trim_start();
+        let mark = *t.as_bytes().first()?;
+        let len = t.bytes().take_while(|&b| b == mark).count();
+        (matches!(mark, b'`' | b'~') && len >= 3).then_some(Self { mark, len })
+    }
+
+    pub fn closes(self, line: &str) -> bool {
+        let t = line.trim();
+        t.len() >= self.len && t.bytes().all(|b| b == self.mark)
     }
 }
 
@@ -110,9 +150,9 @@ pub struct Chunk {
     pub text: String,
 }
 
-fn heading_level(line: &str) -> Option<usize> {
+pub fn heading_level(line: &str) -> Option<usize> {
     let level = line.bytes().take_while(|&b| b == b'#').count();
-    ((1..=6).contains(&level) && line[level..].starts_with(' ')).then_some(level)
+    ((1..=6).contains(&level) && line[level..].starts_with([' ', '\t'])).then_some(level)
 }
 
 pub fn normalize_text(text: &str) -> String {
@@ -158,6 +198,39 @@ fn link(chars: &[char], start: usize) -> Option<(String, usize)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn page(md: &str, anchors: &[(&str, &str)]) -> Page {
+        let anchors = anchors.iter().map(|(a, at)| (a.to_string(), md.find(at).unwrap())).collect();
+        Page { markdown: md.into(), anchors, ..Default::default() }
+    }
+
+    #[test]
+    fn section_ignores_other_fence_markers_inside_a_fence() {
+        let md = "## A\n\n```\n~~~\n```\n\nafter\n\n## B\n\nb\n";
+        let p = page(md, &[("a", "A\n"), ("b", "B\n")]);
+        let a = p.section("a").unwrap();
+        assert!(a.contains("after") && !a.contains("## B"), "{a}");
+        let md = "## A\n\n````\n```\n## not a heading\n```\n````\n\n## B\n";
+        let a = page(md, &[("a", "A\n")]).section("a").unwrap().to_string();
+        assert!(a.contains("not a heading") && !a.contains("## B"), "{a}");
+    }
+
+    #[test]
+    fn section_ends_at_a_heading_after_a_tab() {
+        let md = "##\tA\n\na\n\n##\tB\n\nb\n";
+        let a = page(md, &[("a", "A\n")]).section("a").unwrap().to_string();
+        assert!(a.contains('a') && !a.contains('B'), "{a}");
+    }
+
+    #[test]
+    fn section_of_an_anchor_outside_headings_ends_at_the_next_anchor() {
+        let md = "## Functions\n\nlen(s)\n\nReturns the length.\n\nabs(x)\n\nReturns the absolute value.\n\n## Next\n";
+        let p = page(md, &[("len", "len(s)"), ("abs", "abs(x)")]);
+        let len = p.section("len").unwrap();
+        assert!(len.contains("Returns the length.") && !len.contains("abs(x)"), "{len}");
+        let abs = p.section("abs").unwrap();
+        assert!(abs.contains("absolute") && !abs.contains("## Next"), "{abs}");
+    }
 
     #[test]
     fn docset_id_display_respects_width() {

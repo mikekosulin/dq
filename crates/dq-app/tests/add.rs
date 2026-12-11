@@ -113,3 +113,50 @@ async fn add_url_without_pages_is_an_error() {
     let app = App::open(data.path()).unwrap();
     assert!(app.add_url(&format!("{}/llms/nope.txt", server.url), Some("x")).await.is_err());
 }
+
+#[tokio::test]
+async fn add_url_falls_back_to_the_host_when_the_title_gives_no_name() {
+    let server = dq_testkit::DevDocsServer::start();
+    let data = tempfile::tempdir().unwrap();
+    let app = App::open(data.path()).unwrap();
+    let report = app.add_url(&format!("{}/llms/jp/llms.txt", server.url), None).await.unwrap();
+    assert_eq!(report.docset.id, DocsetId::new("127-0-0-1"));
+    assert_eq!(app.installed().unwrap(), [DocsetId::new("127-0-0-1")]);
+}
+
+#[tokio::test]
+async fn update_reports_a_broken_source_and_goes_on() {
+    let parent = tempfile::tempdir().unwrap();
+    for name in ["aaa", "bbb"] {
+        write(&parent.path().join(name), "a.md", "# A\n\nOld text.\n");
+    }
+    let server = dq_testkit::DevDocsServer::start();
+    let data = tempfile::tempdir().unwrap();
+    let app = App::open(data.path()).unwrap();
+    app.add(&parent.path().join("aaa"), None).await.unwrap();
+    app.add(&parent.path().join("bbb"), None).await.unwrap();
+    fs::remove_dir_all(parent.path().join("aaa")).unwrap();
+    write(&parent.path().join("bbb"), "a.md", "# A\n\nNew text.\n");
+
+    let report = app.update(&Remote::new(&server.url, &server.url)).await.unwrap();
+    assert_eq!(report.updated, [DocsetId::new("bbb")]);
+    assert_eq!(report.failed.len(), 1);
+    assert_eq!(report.failed[0].0, DocsetId::new("aaa"));
+    let text = app.read(&DocsetId::new("bbb"), "a").unwrap().unwrap();
+    assert!(text.contains("New text."), "{text}");
+}
+
+#[tokio::test]
+async fn own_docs_with_a_devdocs_name_are_not_replaced_by_devdocs() {
+    let src = notes();
+    let server = dq_testkit::DevDocsServer::start();
+    let remote = Remote::new(&server.url, &server.url);
+    let data = tempfile::tempdir().unwrap();
+    let app = App::open(data.path()).unwrap();
+    app.add(src.path(), Some("demo")).await.unwrap();
+    let catalog = app.catalog(&remote, false).await.unwrap();
+    assert!(app.stale(&catalog).unwrap().is_empty());
+    let err = app.install(&remote, "demo").await.unwrap_err().to_string();
+    assert!(err.contains("your own docs"), "{err}");
+    assert!(app.docsets().unwrap()[0].source.is_some());
+}

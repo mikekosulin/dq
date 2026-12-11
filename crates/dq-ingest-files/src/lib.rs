@@ -1,6 +1,6 @@
 use anyhow::{Context, Result, bail};
 use dq_core::{DocsetId, Entry, Page};
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -19,27 +19,23 @@ struct Heading {
 
 fn headings(md: &str) -> Vec<Heading> {
     let mut out = Vec::new();
-    let mut fence: Option<&str> = None;
+    let mut fence: Option<dq_core::Fence> = None;
     let mut start = 0;
     for raw in md.split_inclusive('\n') {
         let line_start = start;
         start += raw.len();
         let line = raw.trim_end_matches(['\n', '\r']);
-        let trimmed = line.trim_start();
-        if let Some(open) = fence {
-            if trimmed.starts_with(open) {
+        if let Some(f) = fence {
+            if f.closes(line) {
                 fence = None;
             }
             continue;
         }
-        if trimmed.starts_with("```") || trimmed.starts_with("~~~") {
-            fence = Some(&trimmed[..3]);
+        if let Some(f) = dq_core::Fence::open(line) {
+            fence = Some(f);
             continue;
         }
-        let level = line.bytes().take_while(|&b| b == b'#').count();
-        if !(1..=6).contains(&level) || !line[level..].starts_with([' ', '\t']) {
-            continue;
-        }
+        let Some(level) = dq_core::heading_level(line) else { continue };
         let text = dq_core::plain_inline(line[level..].trim().trim_end_matches('#').trim()).replace('`', "");
         let text = text.trim().to_string();
         if !text.is_empty() {
@@ -64,6 +60,14 @@ fn split_front_matter(text: &str) -> (Option<String>, &str) {
     let Some(rest) = text.strip_prefix("---\n").or_else(|| text.strip_prefix("---\r\n")) else {
         return (None, text);
     };
+    let first = rest.lines().next().unwrap_or_default();
+    let key = first.split(':').next().unwrap_or_default();
+    if !first.contains(':')
+        || key.is_empty()
+        || !key.chars().all(|c| c.is_alphanumeric() || c == '_' || c == '-')
+    {
+        return (None, text);
+    }
     let Some(end) = rest.find("\n---") else { return (None, text) };
     let body = rest[end + 4..].trim_start_matches(['\r', '\n']);
     let title = rest[..end].lines().find_map(|l| l.strip_prefix("title:")).map(|t| {
@@ -78,8 +82,9 @@ fn last_segment(path: &str) -> String {
 }
 
 pub fn markdown_page(docset: &DocsetId, path: &str, text: &str) -> Page {
+    let text = text.strip_prefix('\u{feff}').unwrap_or(text);
     let (front_title, body) = split_front_matter(text);
-    let mut seen = HashMap::new();
+    let mut seen = HashSet::new();
     let mut anchors = Vec::new();
     let found = headings(body);
     for h in &found {
@@ -167,16 +172,19 @@ impl Docs {
     }
 }
 
-fn unique(seen: &mut HashMap<String, usize>, base: String) -> String {
-    let n = seen.entry(base.clone()).or_default();
-    let out = if *n == 0 { base } else { format!("{base}-{n}") };
-    *n += 1;
-    out
+fn unique(seen: &mut HashSet<String>, base: String) -> String {
+    let mut name = base.clone();
+    let mut n = 0;
+    while !seen.insert(name.clone()) {
+        n += 1;
+        name = format!("{base}-{n}");
+    }
+    name
 }
 
 pub fn split_full(docset: &DocsetId, text: &str) -> Vec<Page> {
     let tops: Vec<Heading> = headings(text).into_iter().filter(|h| h.level == 1).collect();
-    let mut seen = HashMap::new();
+    let mut seen = HashSet::new();
     let mut pages = Vec::new();
     let first = tops.first().map_or(text.len(), |h| h.start);
     if !text[..first].trim().is_empty() {
@@ -196,21 +204,42 @@ fn split_url(url: &str) -> Option<(&str, &str)> {
     Some((&url[..path], &url[path..]))
 }
 
+fn normalize(url: &str) -> Option<String> {
+    let (origin, path) = split_url(url)?;
+    let (path, query) = match path.find('?') {
+        Some(i) => (&path[..i], &path[i..]),
+        None => (path, ""),
+    };
+    let mut parts: Vec<&str> = Vec::new();
+    for seg in path.split('/').skip(1) {
+        match seg {
+            "." => {}
+            ".." => {
+                parts.pop();
+            }
+            s => parts.push(s),
+        }
+    }
+    let tail = if path.ends_with("/.") || path.ends_with("/..") { "/" } else { "" };
+    Some(format!("{}/{}{tail}{query}", origin.to_lowercase(), parts.join("/")))
+}
+
 fn resolve(base: &str, link: &str) -> Option<String> {
     let link = link.split('#').next()?.trim();
     if link.is_empty() {
         return None;
     }
-    if link.starts_with("http://") || link.starts_with("https://") {
-        return Some(link.to_string());
+    let lower = link.to_lowercase();
+    if lower.starts_with("http://") || lower.starts_with("https://") {
+        return normalize(link);
     }
     let (origin, path) = split_url(base)?;
     if link.starts_with('/') {
-        return Some(format!("{origin}{link}"));
+        return normalize(&format!("{origin}{link}"));
     }
     let dir = &path[..path.rfind('/').map_or(0, |i| i + 1)];
     let dir = if dir.is_empty() { "/" } else { dir };
-    Some(format!("{origin}{dir}{link}"))
+    normalize(&format!("{origin}{dir}{link}"))
 }
 
 const ASSETS: &[&str] = &[
@@ -223,7 +252,9 @@ fn is_asset(url: &str) -> bool {
 }
 
 pub fn llms_links(text: &str, base: &str) -> Vec<String> {
-    let origin = split_url(base).map(|(o, _)| o);
+    let base = normalize(base).unwrap_or_else(|| base.to_string());
+    let origin = split_url(&base).map(|(o, _)| o.to_string());
+    let base = base.as_str();
     let mut out: Vec<String> = Vec::new();
     let mut rest = text;
     while let Some(i) = rest.find("](") {
@@ -231,7 +262,7 @@ pub fn llms_links(text: &str, base: &str) -> Vec<String> {
         let Some(end) = rest.find(')') else { break };
         let target = rest[..end].split_whitespace().next().unwrap_or_default();
         if let Some(url) = resolve(base, target)
-            && split_url(&url).map(|(o, _)| o) == origin
+            && split_url(&url).map(|(o, _)| o.to_string()) == origin
             && !is_asset(&url)
             && !out.contains(&url)
         {
@@ -280,8 +311,12 @@ pub fn name_from_url(url: &str) -> String {
 
 pub fn page_from_url(docset: &DocsetId, url: &str, index: &str, body: &str) -> Result<Page> {
     let path = page_path(url, index);
-    let is_html = url.split(['?', '#']).next().is_some_and(|u| u.ends_with(".html") || u.ends_with(".htm"))
-        || body.trim_start().starts_with('<');
+    let file = url_parts(url).1.to_lowercase();
+    let has = |exts: &[&str]| exts.iter().any(|e| file.ends_with(e));
+    let head = body.trim_start().chars().take(16).collect::<String>().to_lowercase();
+    let is_html = has(&[".html", ".htm"])
+        || (!has(&[".md", ".mdx", ".markdown", ".txt"])
+            && (head.starts_with("<!doctype") || head.starts_with("<html")));
     if is_html {
         Ok(dq_ingest_devdocs::html_page(docset, &path, body)?)
     } else {

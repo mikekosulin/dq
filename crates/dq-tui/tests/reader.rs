@@ -196,3 +196,28 @@ async fn f1_shows_all_keys_and_any_key_closes_it() {
     assert!(!ui.help);
     assert_eq!(ui.query(), "Book?");
 }
+
+#[tokio::test]
+async fn a_section_without_its_own_anchor_opens_at_its_heading() {
+    let src = tempfile::tempdir().unwrap();
+    std::fs::write(
+        src.path().join("index.json"),
+        r#"{"entries":[{"name":"Book","path":"book","type":"T"}],"types":[]}"#,
+    )
+    .unwrap();
+    let filler: String = (0..40).map(|i| format!("<p>filler line {i}</p>")).collect();
+    let html =
+        format!("<h1>Book</h1><h2 id=\"top\">Top</h2>{filler}<h3>Deep</h3><p>zebrafish words</p>{filler}");
+    std::fs::write(src.path().join("db.json"), serde_json::json!({ "book": html }).to_string()).unwrap();
+    let data = tempfile::tempdir().unwrap();
+    let app = App::open(data.path()).unwrap();
+    app.import_devdocs_dir("lib", src.path()).await.unwrap();
+
+    let mut ui = Ui::new();
+    let mut s = Screen::new();
+    for c in "zebrafish".chars() {
+        ui.key(&app, key(KeyCode::Char(c))).await.unwrap();
+    }
+    let line = s.first_page_line(&ui);
+    assert!(line.contains("Deep"), "{line}\n{}", s.draw(&ui));
+}

@@ -87,6 +87,13 @@ fn suggestions_pick_the_version_that_the_project_uses() {
 }
 
 #[test]
+fn a_pinned_version_wins_over_a_minimum_version() {
+    let files =
+        [("pyproject.toml", "[project]\nrequires-python = \">=3.12\"\n"), (".python-version", "3.13\n")];
+    assert_eq!(suggest_for(&files), ["python~3.13"]);
+}
+
+#[test]
 fn suggestions_fall_back_to_the_newest_docs_for_unknown_versions() {
     assert_eq!(suggest_for(&[("package.json", r#"{"dependencies": {"react": "^16"}}"#)]), ["react"]);
     assert_eq!(suggest_for(&[("pyproject.toml", "[project]\nrequires-python = \">=3\"\n")]), ["python~3.13"]);

@@ -102,3 +102,47 @@ fn llms_links_skip_images_and_archives() {
     let links = dq_ingest_files::llms_links(text, "https://acme.dev/llms.txt");
     assert_eq!(links, ["https://acme.dev/guide.md"]);
 }
+
+#[test]
+fn generated_names_never_collide() {
+    let pages = dq_ingest_files::split_full(&id(), "# Foo\n\na\n\n# Foo\n\nb\n\n# Foo 1\n\nc\n");
+    let mut paths: Vec<_> = pages.iter().map(|p| p.path.clone()).collect();
+    paths.sort();
+    paths.dedup();
+    assert_eq!(paths.len(), 3, "{paths:?}");
+    let page = markdown_page(&id(), "x", "## A\n\na\n\n## A\n\nb\n\n## A 1\n\nc\n");
+    let mut anchors: Vec<_> = page.anchors.iter().map(|(a, _)| a.clone()).collect();
+    anchors.sort();
+    anchors.dedup();
+    assert_eq!(anchors.len(), 3, "{anchors:?}");
+}
+
+#[test]
+fn a_rule_at_the_start_is_not_front_matter_and_a_bom_is_ignored() {
+    let page = markdown_page(&id(), "x", "---\n\n# Title\n\nText.\n\n---\n\nMore.\n");
+    assert_eq!(page.title, "Title");
+    assert!(page.markdown.contains("Text."), "{}", page.markdown);
+    assert_eq!(markdown_page(&id(), "x", "\u{feff}# Title\n\nx\n").title, "Title");
+}
+
+#[test]
+fn markdown_urls_stay_markdown_even_when_the_text_starts_with_a_tag() {
+    let body = "<!-- generated -->\n# Bee\n\n## Install\n\nRun bee install.\n";
+    let page =
+        dq_ingest_files::page_from_url(&id(), "https://bee.dev/docs/a.md", "https://bee.dev/llms.txt", body)
+            .unwrap();
+    assert_eq!(page.title, "Bee");
+    assert!(page.anchor("install").is_some(), "{:?}", page.anchors);
+    let html = "<!DOCTYPE html><html><body><h1>Bee</h1><p>Hi.</p></body></html>";
+    let page =
+        dq_ingest_files::page_from_url(&id(), "https://bee.dev/docs/a", "https://bee.dev/llms.txt", html)
+            .unwrap();
+    assert!(!page.markdown.contains("<h1>"), "{}", page.markdown);
+}
+
+#[test]
+fn llms_links_normalize_dot_segments_and_scheme_case() {
+    let text = "- [A](./a.md)\n- [A](a.md)\n- [C](../x/c.md)\n- [D](HTTPS://acme.dev/d.md)\n";
+    let links = dq_ingest_files::llms_links(text, "https://acme.dev/docs/llms.txt");
+    assert_eq!(links, ["https://acme.dev/docs/a.md", "https://acme.dev/x/c.md", "https://acme.dev/d.md"]);
+}

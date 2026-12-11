@@ -162,7 +162,7 @@ pub fn chunk_page(page: &Page) -> Vec<Chunk> {
     let mut trail: Vec<(usize, String, Option<String>)> = Vec::new();
     let mut section = String::new();
     let mut has_body = false;
-    let mut fence: Option<&str> = None;
+    let mut fence: Option<dq_core::Fence> = None;
 
     let mut flush = |trail: &[(usize, String, Option<String>)], section: &mut String, has_body: &mut bool| {
         if *has_body {
@@ -188,13 +188,12 @@ pub fn chunk_page(page: &Page) -> Vec<Chunk> {
         let line_start = start;
         start += raw.len();
         let line = raw.trim_end_matches(['\n', '\r']);
-        let trimmed = line.trim_start();
-        if let Some(open) = fence {
-            if trimmed.starts_with(open) {
+        if let Some(f) = fence {
+            if f.closes(line) {
                 fence = None;
             }
-        } else if trimmed.starts_with("```") || trimmed.starts_with("~~~") {
-            fence = Some(&trimmed[..3]);
+        } else if let Some(f) = dq_core::Fence::open(line) {
+            fence = Some(f);
         } else if let Some((level, heading)) = parse_heading(line) {
             flush(&trail, &mut section, &mut has_body);
             while trail.last().is_some_and(|(l, _, _)| *l >= level) {

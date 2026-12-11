@@ -240,6 +240,12 @@ pub async fn run() -> Result<ExitCode> {
             for d in &r.skipped {
                 println!("{d} is not in the DevDocs catalog (imported from a directory)");
             }
+            for (d, e) in &r.failed {
+                eprintln!("dq: could not update {d}: {e}");
+            }
+            if !r.failed.is_empty() {
+                return Ok(ExitCode::FAILURE);
+            }
         }
         Cmd::Catalog { query, refresh } => {
             let catalog = app.catalog(&remote(), refresh).await?;

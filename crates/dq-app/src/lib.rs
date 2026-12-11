@@ -71,6 +71,7 @@ pub struct UpdateReport {
     pub updated: Vec<DocsetId>,
     pub current: Vec<DocsetId>,
     pub skipped: Vec<DocsetId>,
+    pub failed: Vec<(DocsetId, String)>,
 }
 
 #[derive(Debug)]
@@ -472,12 +473,23 @@ impl App {
     pub async fn add_url(&self, url: &str, name: Option<&str>) -> Result<InstallReport> {
         let id = match name {
             Some(n) => DocsetId::new(checked_name(n)?),
-            None if is_llms_index(url) => {
-                let title = dq_ingest_files::index_title(&fetch(url.to_string()).await?);
-                DocsetId::new(name_from(&title.unwrap_or_else(|| dq_ingest_files::name_from_url(url))))
+            None => {
+                let title = match is_llms_index(url) {
+                    true => dq_ingest_files::index_title(&fetch(url.to_string()).await?),
+                    false => None,
+                };
+                let from_title = title.map(|t| name_from(&t)).unwrap_or_default();
+                let name = if from_title.is_empty() {
+                    name_from(&dq_ingest_files::name_from_url(url))
+                } else {
+                    from_title
+                };
+                DocsetId::new(name)
             }
-            None => DocsetId::new(name_from(&dq_ingest_files::name_from_url(url))),
         };
+        if id.as_str().is_empty() {
+            anyhow::bail!("cannot make a docset name from {url}. Give one with --name");
+        }
         if self.installed()?.contains(&id) && self.meta(&id)?.docset.source.is_none() {
             anyhow::bail!("docset `{id}` is installed from DevDocs. Give another name with --name");
         }
@@ -737,6 +749,14 @@ impl App {
         total: usize,
     ) -> Result<InstallReport> {
         let docset = item.to_docset();
+        if self.installed()?.contains(&docset.id)
+            && let Some(src) = self.meta(&docset.id)?.docset.source
+        {
+            anyhow::bail!(
+                "`{}` is your own docs from {src}. Remove it first, or add your docs with another --name",
+                docset.id
+            );
+        }
         self.report(Progress::Docset { id: docset.id.clone(), n, total });
         let base = format!("{}/{}", remote.docs_url, item.slug);
         let get = |file: &'static str, hint: Option<u64>| {
@@ -782,7 +802,8 @@ impl App {
         let mut out = Vec::new();
         for id in self.installed()? {
             let meta = self.meta(&id)?;
-            if let Some(item) = catalog.items.iter().find(|i| i.slug == id.as_str())
+            if meta.docset.source.is_none()
+                && let Some(item) = catalog.items.iter().find(|i| i.slug == id.as_str())
                 && (meta.format < FORMAT || meta.mtime != item.mtime)
             {
                 out.push(id);
@@ -830,8 +851,10 @@ impl App {
         }
         for (n, docset) in local.into_iter().enumerate() {
             self.report(Progress::Docset { id: docset.id.clone(), n: done + n + 1, total });
-            self.index_source(&docset).await?;
-            report.updated.push(docset.id);
+            match self.index_source(&docset).await {
+                Ok(_) => report.updated.push(docset.id),
+                Err(e) => report.failed.push((docset.id, format!("{e:#}"))),
+            }
         }
         Ok(report)
     }
@@ -884,11 +907,11 @@ const PROJECT_FILES: &[(&str, &[&str])] = &[
 ];
 
 const VERSIONS: &[(&str, &str, &str)] = &[
-    ("pyproject.toml", "requires-python", "python"),
     (".python-version", "", "python"),
-    ("package.json", "\"node\"", "node"),
     (".nvmrc", "", "node"),
     (".node-version", "", "node"),
+    ("pyproject.toml", "requires-python", "python"),
+    ("package.json", "\"node\"", "node"),
 ];
 
 const PACKAGES: &[(&str, &str, &str)] = &[

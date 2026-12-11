@@ -19,6 +19,7 @@ Your own docs, docs in the versions that your project uses, and a CLI that agent
 Your own docs
 - `dq add <folder>` adds your own docs from Markdown (`.md`, `.mdx`) or HTML files. `dq update` reads the folder again.
 - `dq add <url>` adds docs from `llms.txt` (the linked pages on the same host) or `llms-full.txt` (a page for each `#` heading). `dq update` downloads them again.
+- If a folder or a site of your own docs is not available, `dq update` shows an error for it and updates the other docsets. `dq install` does not replace your own docs that have the same name as a DevDocs docset.
 
 Versions
 - `dq install --project` installs the docs for the project in the current folder. dq reads the versions from `package.json`, `pyproject.toml`, `.python-version`, `.nvmrc` and other project files, for example `react~18` for `"react": "^18.2.0"`. The first-run screen of the terminal UI suggests the same versions.
