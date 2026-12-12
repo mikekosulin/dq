@@ -652,9 +652,10 @@ impl Ui {
             }
             Done::Installed(r) => self.notice = Some(format!("Installed {}", r.docset.title())),
             Done::Updated(r) => {
-                self.notice = Some(match r.updated.len() {
-                    0 => "All docsets are up to date".into(),
-                    n => format!("Updated {n} docsets"),
+                self.notice = Some(match (r.updated.len(), r.failed.first()) {
+                    (_, Some((id, e))) => format!("Could not update {id}: {e}"),
+                    (0, None) => "All docsets are up to date".into(),
+                    (n, None) => format!("Updated {n} docsets"),
                 })
             }
             Done::Removed(id) => self.notice = Some(format!("Removed {id}")),
@@ -702,7 +703,8 @@ impl Ui {
         self.items.extend(res.symbols.into_iter().take(SYMBOLS).map(Item::Symbol));
         let mut per_page: std::collections::HashMap<(String, String), usize> = Default::default();
         for h in res.chunks {
-            let n = per_page.entry((h.docset.to_string(), h.path.clone())).or_default();
+            let page = h.path.split('#').next().unwrap_or(&h.path).to_string();
+            let n = per_page.entry((h.docset.to_string(), page)).or_default();
             *n += 1;
             if *n <= SECTIONS_PER_PAGE {
                 self.items.push(Item::Section(h));
@@ -726,9 +728,17 @@ impl Ui {
                 return self.open_visit(app, &v);
             }
         };
+        let own_heading = match &self.items[self.selected] {
+            Item::Section(h) => h.headings.last().cloned(),
+            _ => None,
+        };
         self.page = app.page(docset, path)?;
         let fragment = path.split_once('#').map(|(_, f)| f);
-        self.anchor_offset = fragment.and_then(|f| self.page.as_ref()?.anchor(f));
+        let offset = fragment.and_then(|f| self.page.as_ref()?.anchor(f));
+        self.anchor_offset = match (offset, own_heading, self.page.as_ref()) {
+            (Some(o), Some(h), Some(p)) => (heading_at(&p.markdown, o) == h).then_some(o),
+            (o, _, _) => o,
+        };
         self.anchor = inline(&anchor);
         self.scroll = 0;
         Ok(())
@@ -1506,6 +1516,14 @@ fn hint(empty: bool) -> Vec<Line<'static>> {
         Line::styled("  Ctrl+O          install, update and remove docsets", dim()),
         Line::styled("  ?               all keys", dim()),
     ]
+}
+
+fn heading_at(md: &str, offset: usize) -> String {
+    let offset = offset.min(md.len());
+    let start = md[..offset].rfind('\n').map_or(0, |i| i + 1);
+    let end = md[offset..].find('\n').map_or(md.len(), |i| offset + i);
+    let line = md[start..end].trim_start_matches('#').trim().trim_end_matches('#').trim();
+    dq_core::plain_inline(line).replace('`', "").trim().to_string()
 }
 
 fn last_segment(name: &str) -> &str {

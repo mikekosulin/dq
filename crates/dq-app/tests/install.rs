@@ -87,6 +87,8 @@ async fn docsets_from_an_older_format_are_outdated_and_update_reinstalls_them() 
     let old = serde_json::json!({ "id": "demo", "name": "Demo", "version": null, "release": "1.2.3", "attribution": null });
     std::fs::write(&meta, old.to_string()).unwrap();
     assert_eq!(app.outdated().unwrap(), [DocsetId::new("demo")]);
+    assert!(app.migrate().await.unwrap().is_empty());
+    assert_eq!(app.outdated().unwrap(), [DocsetId::new("demo")]);
 
     let report = app.update(&remote(&server)).await.unwrap();
     assert_eq!(report.updated, [DocsetId::new("demo")]);
@@ -108,4 +110,20 @@ async fn update_skips_current_docsets_and_local_imports() {
     assert_eq!(report.skipped, [DocsetId::new("local")]);
     let downloads = server.paths()[before..].iter().filter(|p| p.contains("/db.json")).count();
     assert_eq!(downloads, 0);
+}
+
+#[tokio::test]
+async fn search_results_name_the_docset_versions_they_come_from() {
+    let server = DevDocsServer::start();
+    let data = tempfile::tempdir().unwrap();
+    let app = App::open(data.path()).unwrap();
+    app.install(&remote(&server), "py").await.unwrap();
+    app.install(&remote(&server), "demo").await.unwrap();
+
+    let res = app.search("push", &[DocsetId::new("python~3.13")], 5).await.unwrap();
+    let titles: Vec<_> = res.sources.iter().map(|d| d.title()).collect();
+    assert_eq!(titles, ["Python 3.13.8"]);
+    let md = res.to_markdown(100);
+    assert!(md.starts_with("Docs: Python 3.13.8 (python~3.13)\n\n## "), "{md}");
+    assert!(!md.contains("\n\n\n"), "{md}");
 }

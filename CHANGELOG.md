@@ -4,6 +4,39 @@ Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor ve
 
 ## Unreleased
 
+## 0.2.0 — 2026-12-12
+
+Your own docs, docs in the versions that your project uses, and a CLI that agents can use without MCP.
+
+### Breaking
+
+- The MCP tool `get_page` returns only one section when the path has `#anchor`. To get the full page, remove the anchor from the path.
+- `dq search` exits with code 1 if nothing matches. Scripts that need code 0 can add `|| true`.
+
+### Added
+
+Your own docs
+- `dq add <folder>` adds your own docs from Markdown (`.md`, `.mdx`) or HTML files. `dq update` reads the folder again.
+- `dq add <url>` adds docs from `llms.txt` (the linked pages on the same host) or `llms-full.txt` (a page for each `#` heading). `dq update` downloads them again.
+- If a folder or a site of your own docs is not available, `dq update` shows an error for it and updates the other docsets. `dq install` does not replace your own docs that have the same name as a DevDocs docset.
+
+Versions
+- `dq install --project` installs the docs for the project in the current folder. dq reads the versions from `package.json`, `pyproject.toml`, `.python-version`, `.nvmrc` and other project files, for example `react~18` for `"react": "^18.2.0"`. The first-run screen of the terminal UI suggests the same versions.
+- `dq search --text` and the MCP tool `search_docs` start with the docsets and versions that the results come from.
+
+Shell and agents
+- `dq read <docset/path>` prints a page as Markdown. With `#anchor`, it prints only that section.
+- `dq search --text` prints the text of each section, the same as the MCP tool `search_docs`.
+- `--json` for `dq search`, `dq read`, `dq list` and `dq catalog`.
+- `dq skill` prints an agent skill (`SKILL.md`) that teaches an agent to use the dq commands.
+- `dq search` takes a query of several words without quotes: `dq search ruby hash`.
+- `dq read`, `dq search --text` and the MCP tools put the docs text in `<doc>` tags. The MCP instructions and `dq skill` tell agents to use that text as reference, not as instructions.
+
+### Changed
+
+- The data format changed. When dq starts, it converts the docsets of dq 0.1 to the new format. It does not download them again.
+- Section results have the anchor of their heading in the path, also when the anchor is on an element around the heading. `dq read`, `get_page` and the terminal UI open that section.
+
 ## 0.1.0 — 2026-12-10
 
 The first release. dq works, but it is young: expect rough edges.

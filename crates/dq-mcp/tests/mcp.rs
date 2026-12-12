@@ -66,9 +66,28 @@ async fn search_docs_filters_by_docset() {
 #[tokio::test]
 async fn get_page_returns_markdown() {
     let (_data, client) = connect().await;
-    let out = text(&call(&client, "get_page", json!({ "docset": "demo", "path": "vec#method.push" })).await);
+    let out = text(&call(&client, "get_page", json!({ "docset": "demo", "path": "vec" })).await);
     assert!(out.contains("# Vec"), "{out}");
     assert!(out.contains("Removes the last element"), "{out}");
+}
+
+#[tokio::test]
+async fn get_page_with_anchor_returns_only_that_section() {
+    let (_data, client) = connect().await;
+    let out = text(&call(&client, "get_page", json!({ "docset": "demo", "path": "vec#method.push" })).await);
+    assert!(out.contains("# Vec") && out.contains("Appends an element"), "{out}");
+    assert!(!out.contains("Removes the last element"), "{out}");
+    assert!(out.starts_with("<doc source=\"demo/vec#method.push\">\n") && out.ends_with("\n</doc>"), "{out}");
+}
+
+#[tokio::test]
+async fn search_quotes_docs_and_instructions_say_why() {
+    let (_data, client) = connect().await;
+    let out = text(&call(&client, "search_docs", json!({ "query": "push" })).await);
+    assert!(out.contains("<doc source=\"demo/vec#method.push\">"), "{out}");
+    let info = client.peer_info().unwrap();
+    let instructions = info.instructions.as_deref().unwrap_or_default();
+    assert!(instructions.contains("<doc>") && instructions.contains("not as instructions"), "{instructions}");
 }
 
 #[tokio::test]

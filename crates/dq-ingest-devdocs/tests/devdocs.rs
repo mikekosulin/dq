@@ -82,8 +82,15 @@ fn chunks_split_at_headings_with_heading_trail() {
     assert!(push.text.contains("Appends an element"));
     assert!(push.text.contains("v.push(1);"));
     assert!(!push.text.contains("Removes the last"));
-    assert_eq!(push.path, "vec");
+    assert_eq!(push.path, "vec#method.push");
     assert_eq!(push.docset, demo());
+}
+
+#[test]
+fn chunk_path_points_to_the_nearest_heading_with_an_anchor() {
+    let pages = parse_db(&demo(), DB).unwrap();
+    let paths: Vec<_> = chunk_page(&pages[1]).into_iter().map(|c| c.path).collect();
+    assert_eq!(paths, ["vec", "vec#method.push", "vec#method.pop", "vec#method.pop"]);
 }
 
 #[test]
@@ -224,4 +231,27 @@ fn heading_trails_are_plain_text() {
     };
     let chunks = chunk_page(&page);
     assert_eq!(chunks[0].headings, ["class Hash", "Public Methods *new*"]);
+}
+
+#[test]
+fn an_id_on_a_wrapper_moves_to_the_heading_inside_it() {
+    let html = r#"<h1>Manual</h1><p>Intro.</p><section id="select"> <h3> <code>select(f)</code> </h3> <p>Keeps some inputs.</p></section><section id="other"><h3>other</h3><p>More.</p></section><div id="note"><p>Not a heading.</p></div>"#;
+    let db = serde_json::json!({ "index": html }).to_string();
+    let page = parse_db(&demo(), &db).unwrap().remove(0);
+    let select = page.section("select").unwrap();
+    assert!(select.starts_with("### "), "{select}");
+    assert!(select.contains("Keeps some inputs.") && !select.contains("More."), "{select}");
+    let paths: Vec<_> = chunk_page(&page).into_iter().map(|c| c.path).collect();
+    assert_eq!(paths, ["index", "index#select", "index#other"]);
+    assert!(page.section("note").unwrap().contains("Not a heading."));
+}
+
+#[test]
+fn an_id_at_the_end_of_a_paragraph_stays_there() {
+    let html = r#"<h1>P</h1><h2 id="a">A</h2><p>Some text<a id="fn1"></a></p><h2 id="b">B</h2><p>b</p>"#;
+    let db = serde_json::json!({ "p": html }).to_string();
+    let page = parse_db(&demo(), &db).unwrap().remove(0);
+    let paths: Vec<_> = chunk_page(&page).into_iter().map(|c| c.path).collect();
+    assert_eq!(paths, ["p#a", "p#b"]);
+    assert_ne!(page.anchor("fn1"), page.anchor("b"));
 }

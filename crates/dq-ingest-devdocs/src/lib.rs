@@ -102,6 +102,7 @@ impl DocsJsonItem {
             version: non_empty(&self.version),
             release: self.release.as_deref().and_then(non_empty),
             attribution: self.attribution.as_deref().and_then(non_empty),
+            source: None,
         }
     }
 }
@@ -138,36 +139,48 @@ pub fn parse_index(docset: &DocsetId, json: &str) -> Result<Vec<Entry>> {
 
 pub fn parse_db(docset: &DocsetId, json: &str) -> Result<Vec<Page>> {
     let db: BTreeMap<String, String> = serde_json::from_str(json)?;
-    db.into_iter()
-        .map(|(path, html)| {
-            let converted = htmd::convert(fence_pre(&mark_ids(&html)))
-                .map_err(|e| Error::Html { path: path.clone(), message: e.to_string() })?;
-            let (markdown, anchors) = extract_anchors(&converted);
-            let title = markdown
-                .lines()
-                .find_map(|l| l.strip_prefix("# "))
-                .map(|t| t.trim().to_string())
-                .unwrap_or_else(|| path.clone());
-            Ok(Page { docset: docset.clone(), path, title, markdown, anchors })
-        })
-        .collect()
+    db.into_iter().map(|(path, html)| html_page(docset, &path, &html)).collect()
+}
+
+pub fn html_page(docset: &DocsetId, path: &str, html: &str) -> Result<Page> {
+    let converted = htmd::convert(fence_pre(&mark_ids(html)))
+        .map_err(|e| Error::Html { path: path.to_string(), message: e.to_string() })?;
+    let (markdown, anchors) = extract_anchors(&converted);
+    let title = markdown
+        .lines()
+        .find_map(|l| l.strip_prefix("# "))
+        .map(|t| t.trim().to_string())
+        .unwrap_or_else(|| path.to_string());
+    let mut page = Page { docset: docset.clone(), path: path.to_string(), title, markdown, anchors };
+    anchors_onto_headings(&mut page);
+    Ok(page)
+}
+
+pub fn anchors_onto_headings(page: &mut Page) {
+    for (_, at) in page.anchors.iter_mut() {
+        *at = onto_heading(&page.markdown, *at);
+    }
 }
 
 pub fn chunk_page(page: &Page) -> Vec<Chunk> {
     let mut chunks = Vec::new();
-    let mut trail: Vec<(usize, String)> = Vec::new();
+    let mut trail: Vec<(usize, String, Option<String>)> = Vec::new();
     let mut section = String::new();
     let mut has_body = false;
-    let mut fence: Option<&str> = None;
+    let mut fence: Option<dq_core::Fence> = None;
 
-    let mut flush = |trail: &[(usize, String)], section: &mut String, has_body: &mut bool| {
+    let mut flush = |trail: &[(usize, String, Option<String>)], section: &mut String, has_body: &mut bool| {
         if *has_body {
             let text = section.trim().to_string();
+            let path = match trail.iter().rev().find_map(|(_, _, a)| a.as_deref()) {
+                Some(anchor) => format!("{}#{anchor}", page.path),
+                None => page.path.clone(),
+            };
             chunks.push(Chunk {
                 id: ChunkId::for_text(&text),
                 docset: page.docset.clone(),
-                path: page.path.clone(),
-                headings: trail.iter().map(|(_, h)| h.clone()).collect(),
+                path,
+                headings: trail.iter().map(|(_, h, _)| h.clone()).collect(),
                 text,
             });
         }
@@ -175,20 +188,28 @@ pub fn chunk_page(page: &Page) -> Vec<Chunk> {
         *has_body = false;
     };
 
-    for line in page.markdown.lines() {
-        let trimmed = line.trim_start();
-        if let Some(open) = fence {
-            if trimmed.starts_with(open) {
+    let mut start = 0;
+    for raw in page.markdown.split_inclusive('\n') {
+        let line_start = start;
+        start += raw.len();
+        let line = raw.trim_end_matches(['\n', '\r']);
+        if let Some(f) = fence {
+            if f.closes(line) {
                 fence = None;
             }
-        } else if trimmed.starts_with("```") || trimmed.starts_with("~~~") {
-            fence = Some(&trimmed[..3]);
+        } else if let Some(f) = dq_core::Fence::open(line) {
+            fence = Some(f);
         } else if let Some((level, heading)) = parse_heading(line) {
             flush(&trail, &mut section, &mut has_body);
-            while trail.last().is_some_and(|(l, _)| *l >= level) {
+            while trail.last().is_some_and(|(l, _, _)| *l >= level) {
                 trail.pop();
             }
-            trail.push((level, heading));
+            let anchor = page
+                .anchors
+                .iter()
+                .find(|(_, at)| (line_start..=line_start + line.len()).contains(at))
+                .map(|(a, _)| a.clone());
+            trail.push((level, heading, anchor));
             section.push_str(line);
             section.push('\n');
             continue;
@@ -277,6 +298,18 @@ fn mark_ids(html: &str) -> String {
     }
     out.push_str(rest);
     out
+}
+
+fn onto_heading(md: &str, at: usize) -> usize {
+    let line_start = md[..at].rfind('\n').map_or(0, |i| i + 1);
+    if !md[line_start..at].trim().is_empty() {
+        return at;
+    }
+    let rest = &md[at..];
+    let gap = rest.len() - rest.trim_start().len();
+    let line = &rest[gap..];
+    let level = line.bytes().take_while(|&b| b == b'#').count();
+    if (1..=6).contains(&level) && line[level..].starts_with([' ', '\t']) { at + gap + level + 1 } else { at }
 }
 
 fn extract_anchors(md: &str) -> (String, Vec<(String, usize)>) {

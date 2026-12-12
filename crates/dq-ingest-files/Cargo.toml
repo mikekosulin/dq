@@ -1,0 +1,16 @@
+[package]
+name = "dq-ingest-files"
+description = "Import your own docs: a folder with Markdown or HTML files"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+
+[dependencies]
+dq-core.workspace = true
+dq-ingest-devdocs.workspace = true
+anyhow.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

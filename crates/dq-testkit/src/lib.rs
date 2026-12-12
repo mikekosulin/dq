@@ -77,6 +77,7 @@ fn handle(mut stream: TcpStream, log: &Mutex<Vec<Request>>) {
                 let _ = stream.write_all(&r);
                 return;
             }
+            p if p.starts_with("/llms/") => Some(fixtures().join(&p[1..])),
             p if p.ends_with("/index.json") => Some(demo_dir().join("index.json")),
             p if p.ends_with("/db.json") => Some(demo_dir().join("db.json")),
             _ => None,

@@ -73,6 +73,7 @@ impl Status {
             Progress::Embed { total, .. } => {
                 ("embed".into(), COUNT, format!("building vectors for {total} sections"))
             }
+            Progress::Pages { total, .. } => ("pages".into(), COUNT, format!("downloading {total} pages")),
         };
         let prefix = if matches!(p, Progress::Catalog) { String::new() } else { st.prefix.clone() };
         if st.stage.as_deref() != Some(stage.as_str()) {
@@ -105,7 +106,7 @@ fn set(bar: &ProgressBar, p: &Progress) {
             }
             bar.set_position(done);
         }
-        Progress::Embed { done, total } => {
+        Progress::Embed { done, total } | Progress::Pages { done, total } => {
             bar.set_length(total as u64);
             bar.set_position(done as u64);
         }

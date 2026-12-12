@@ -180,6 +180,7 @@ impl Jobs {
             Some(Progress::Parse) => Some("converting pages".into()),
             Some(Progress::Index { chunks }) => Some(format!("indexing {chunks} sections")),
             Some(Progress::Embed { done, total }) => Some(format!("building vectors {done}/{total}")),
+            Some(Progress::Pages { done, total }) => Some(format!("downloading pages {done}/{total}")),
             _ => None,
         };
         if let Some(d) = detail {

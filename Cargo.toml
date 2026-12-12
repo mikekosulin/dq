@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/*"]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 license = "MIT"
 rust-version = "1.100"
@@ -14,6 +14,7 @@ dq-app = { path = "crates/dq-app" }
 dq-core = { path = "crates/dq-core" }
 dq-embed = { path = "crates/dq-embed" }
 dq-ingest-devdocs = { path = "crates/dq-ingest-devdocs" }
+dq-ingest-files = { path = "crates/dq-ingest-files" }
 dq-search = { path = "crates/dq-search" }
 dq-search-tantivy = { path = "crates/dq-search-tantivy" }
 dq-testkit = { path = "crates/dq-testkit" }

@@ -44,6 +44,26 @@ dq                       # open the terminal UI
 
 Type `push`. That is all.
 
+## Your own docs
+
+Add a folder with Markdown (`.md`, `.mdx`) or HTML files. For example, the docs of your project or of a library that DevDocs does not have:
+
+```bash
+dq add ./docs --name myapp
+dq search myapp install
+```
+
+dq skips hidden folders, `node_modules` and `target`. The docset gets the name of the folder if you do not give `--name`. `dq update` reads the folder again. Your docs work like other docsets in the terminal UI, the shell and MCP.
+
+Many docs sites publish [`llms.txt`](https://llmstxt.org). Add one by its URL:
+
+```bash
+dq add https://docs.astral.sh/uv/llms.txt     # downloads the pages that llms.txt links to
+dq add https://example.com/llms-full.txt      # one file: a page for each `#` heading
+```
+
+dq downloads only the links on the same host as `llms.txt`. After the download, the docs work without a network. `dq update` downloads them again.
+
 ## In the terminal
 
 `dq` with no arguments opens the terminal UI. On the first start it offers the docs for the project in the current folder; `dq setup` shows that screen again. The UI has three tabs: **search**, **docsets** (install, update, remove, with progress) and **settings** (layout, outline, colors, mouse, Vim keys, semantic search).
@@ -76,16 +96,42 @@ Docs:
 
 Symbol search finds exact names, prefixes, path segments, substrings and fuzzy matches. Full-text search ranks sections with BM25 ([tantivy](https://github.com/quickwit-oss/tantivy)).
 
+Read a result. A path with `#anchor` prints only that section. A path without it prints the full page:
+
+```bash
+dq read rust/std/vec/struct.vec#method.push
+```
+
+Add `--text` to `dq search` to print the text of each section as Markdown. This is the same output that MCP gives. If nothing matches, `dq search` exits with code 1. Agents and scripts can use `dq search --text` and `dq read` without MCP.
+
+Add `--json` to `search`, `read`, `list` or `catalog` to get JSON:
+
+```bash
+dq search push --json | jq -r '.symbols[].path'
+```
+
 Manage your docsets:
 
 ```bash
 dq catalog react      # find docsets in the DevDocs catalog
 dq install react~18   # install a specific version
+dq install --project  # install the docs for the project in this folder, in the versions it uses
 dq list               # show installed docsets
 dq update             # update docsets that are out of date
+dq add ./docs         # add your own docs from a folder or an llms.txt URL
 ```
 
 Run `dq --help` for all commands.
+
+## With your AI agent (CLI)
+
+An agent with a shell can use dq directly. `dq skill` prints an agent skill that teaches the agent the commands. Install it for Claude Code:
+
+```bash
+mkdir -p ~/.claude/skills/dq && dq skill > ~/.claude/skills/dq/SKILL.md
+```
+
+For other agents, put the same file where the agent reads skills, or add it to `AGENTS.md`.
 
 ## With your AI agent (MCP)
 
@@ -106,7 +152,7 @@ The agent gets these tools:
 | Tool | What it does |
 |---|---|
 | `search_docs` | Finds symbols and sections. Returns the text of each section. |
-| `get_page` | Returns a full page as Markdown. |
+| `get_page` | Returns one section as Markdown, or the full page if the path has no `#anchor`. |
 | `list_docsets` | Lists the installed docsets. |
 | `find_docsets` | Finds docsets in the DevDocs catalog. |
 | `install_docset` | Installs a docset from DevDocs. |
@@ -133,7 +179,7 @@ dq uses [model2vec](https://github.com/MinishLab/model2vec) with the `minishlab/
 
 ## Status
 
-**Early version (0.1).** dq works, but it is young. Commands and file formats can change between versions. See the [changelog](CHANGELOG.md).
+**Early version (0.2).** dq works, but it is young. Commands and file formats can change between versions. See the [changelog](CHANGELOG.md).
 
 dq keeps its data in `~/.local/share/dq`. To use a different directory, set `--data` or `DQ_DATA`.
 

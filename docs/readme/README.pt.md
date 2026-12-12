@@ -44,6 +44,26 @@ dq                       # abrir a interface de terminal
 
 Digite `push`. É só isso.
 
+## Sua própria documentação
+
+Adicione uma pasta com arquivos Markdown (`.md`, `.mdx`) ou HTML. Por exemplo, a documentação do seu projeto ou de uma biblioteca que o DevDocs não tem:
+
+```bash
+dq add ./docs --name myapp
+dq search myapp install
+```
+
+O dq ignora pastas ocultas, `node_modules` e `target`. Se você não usar `--name`, o docset recebe o nome da pasta. `dq update` lê a pasta de novo. A sua documentação funciona como os outros docsets na interface de terminal, no shell e no MCP.
+
+Muitos sites de documentação publicam um [`llms.txt`](https://llmstxt.org). Adicione um pela URL:
+
+```bash
+dq add https://docs.astral.sh/uv/llms.txt     # baixa as páginas dos links do llms.txt
+dq add https://example.com/llms-full.txt      # um só arquivo: uma página para cada título `#`
+```
+
+O dq baixa só os links que estão no mesmo host do `llms.txt`. Depois do download, a documentação funciona sem rede. `dq update` baixa a documentação de novo.
+
 ## No terminal
 
 `dq` sem argumentos abre a interface no terminal. Na primeira vez, ele oferece a documentação do projeto na pasta atual; `dq setup` mostra essa tela de novo. Há três abas: **search**, **docsets** (instalar, atualizar e remover, com progresso) e **settings** (layout, sumário, cores, mouse, teclas do Vim, busca semântica).
@@ -76,16 +96,42 @@ Docs:
 
 A busca de símbolos encontra nomes exatos, prefixos, segmentos de caminho, substrings e correspondências aproximadas (fuzzy). A busca de texto completo ordena as seções com BM25 ([tantivy](https://github.com/quickwit-oss/tantivy)).
 
+Leia um resultado. Um caminho com `#anchor` imprime só essa seção. Um caminho sem `#anchor` imprime a página inteira:
+
+```bash
+dq read rust/std/vec/struct.vec#method.push
+```
+
+Adicione `--text` ao `dq search` para imprimir o texto de cada seção em Markdown. O MCP retorna a mesma saída. Se nada corresponder, o `dq search` termina com o código de saída 1. Agentes e scripts podem usar `dq search --text` e `dq read` sem o MCP.
+
+Adicione `--json` a `search`, `read`, `list` ou `catalog` para obter JSON:
+
+```bash
+dq search push --json | jq -r '.symbols[].path'
+```
+
 Gerencie seus docsets:
 
 ```bash
 dq catalog react      # encontrar docsets no catálogo do DevDocs
 dq install react~18   # instalar uma versão específica
+dq install --project  # instalar a documentação do projeto nesta pasta, nas versões que ele usa
 dq list               # mostrar os docsets instalados
 dq update             # atualizar os docsets desatualizados
+dq add ./docs         # adicionar sua própria documentação de uma pasta ou de uma URL llms.txt
 ```
 
 Rode `dq --help` para ver todos os comandos.
+
+## Com o seu agente de IA (CLI)
+
+Um agente com acesso a um shell pode usar o dq diretamente. `dq skill` imprime uma skill de agente que ensina os comandos ao agente. Instale-a no Claude Code:
+
+```bash
+mkdir -p ~/.claude/skills/dq && dq skill > ~/.claude/skills/dq/SKILL.md
+```
+
+Para outros agentes, coloque o mesmo arquivo onde o agente lê as skills, ou adicione-o ao `AGENTS.md`.
 
 ## Com o seu agente de IA (MCP)
 
@@ -106,7 +152,7 @@ O agente ganha estas ferramentas:
 | Ferramenta | O que faz |
 |---|---|
 | `search_docs` | Encontra símbolos e seções. Retorna o texto de cada seção. |
-| `get_page` | Retorna uma página inteira em Markdown. |
+| `get_page` | Retorna uma seção em Markdown, ou a página inteira se o caminho não tiver `#anchor`. |
 | `list_docsets` | Lista os docsets instalados. |
 | `find_docsets` | Encontra docsets no catálogo do DevDocs. |
 | `install_docset` | Instala um docset do DevDocs. |
@@ -133,7 +179,7 @@ O dq usa o [model2vec](https://github.com/MinishLab/model2vec) com o modelo `min
 
 ## Status
 
-**Versão inicial (0.1).** O dq funciona, mas ainda é jovem. Comandos e formatos de arquivo podem mudar entre versões. Veja o [changelog](../../CHANGELOG.md).
+**Versão inicial (0.2).** O dq funciona, mas ainda é jovem. Comandos e formatos de arquivo podem mudar entre versões. Veja o [changelog](../../CHANGELOG.md).
 
 O dq guarda os dados em `~/.local/share/dq`. Para usar outro diretório, defina `--data` ou `DQ_DATA`.
 
