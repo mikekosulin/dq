@@ -220,6 +220,8 @@ fn read_prints_a_section_or_a_page_from_a_search_result_path() {
     let dq = env!("CARGO_BIN_EXE_dq");
     let section = run(dq, data.path(), &["read", "demo/vec#method.push"]);
     assert!(section.contains("Appends an element") && !section.contains("Removes the last"), "{section}");
+    assert!(section.starts_with("<doc source=\"demo/vec#method.push\">\n# Vec"), "{section}");
+    assert!(section.ends_with("\n</doc>\n"), "{section}");
     let page = run(dq, data.path(), &["read", "demo/vec"]);
     assert!(page.contains("Appends an element") && page.contains("Removes the last"), "{page}");
 }
@@ -283,6 +285,7 @@ fn read_and_list_json() {
     assert_eq!(v["path"], "demo/vec#method.push");
     assert_eq!(v["title"], "Vec");
     assert!(v["markdown"].as_str().unwrap().contains("Appends an element"));
+    assert!(!v["markdown"].as_str().unwrap().contains("<doc"));
     let v = json(data.path(), &["--json", "list"]);
     assert_eq!(v[0]["id"], "demo");
 }

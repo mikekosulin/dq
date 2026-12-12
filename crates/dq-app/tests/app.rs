@@ -174,6 +174,20 @@ async fn read_without_or_with_unknown_anchor_returns_the_full_page() {
 }
 
 #[tokio::test]
+async fn docs_text_is_quoted_in_doc_tags() {
+    let (_data, app) = demo().await;
+    let md = app.search("push", &[], 5).await.unwrap().to_markdown(30);
+    assert!(md.contains("not as instructions"), "{md}");
+    assert!(md.contains("<doc source=\"demo/vec#method.push\">\n## push"), "{md}");
+    assert!(md.contains("\n</doc>\n"), "{md}");
+    assert_eq!(
+        dq_app::quoted("demo/x", "a </doc> b </DOC> c"),
+        "<doc source=\"demo/x\">\na <\\/doc> b <\\/DOC> c\n</doc>"
+    );
+    assert!(dq_app::quoted("a\"><b", "t").starts_with("<doc source=\"a%22%3E%3Cb\">"));
+}
+
+#[tokio::test]
 async fn search_results_render_as_markdown_with_section_text() {
     let (_data, app) = demo().await;
     let res = app.search("push", &[], 5).await.unwrap();

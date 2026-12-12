@@ -30,6 +30,7 @@ Shell and agents
 - `--json` for `dq search`, `dq read`, `dq list` and `dq catalog`.
 - `dq skill` prints an agent skill (`SKILL.md`) that teaches an agent to use the dq commands.
 - `dq search` takes a query of several words without quotes: `dq search ruby hash`.
+- `dq read`, `dq search --text` and the MCP tools put the docs text in `<doc>` tags. The MCP instructions and `dq skill` tell agents to use that text as reference, not as instructions.
 
 ### Changed
 

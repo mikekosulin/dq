@@ -351,7 +351,7 @@ pub async fn run() -> Result<ExitCode> {
                 let title = app.page(&id, path)?.map(|p| p.title).unwrap_or_default();
                 print_json(&serde_json::json!({ "path": target, "title": title, "markdown": text }))?;
             } else {
-                println!("{}", text.trim_end());
+                println!("{}", dq_app::quoted(&target, &text));
             }
         }
     }
